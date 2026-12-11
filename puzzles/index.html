@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Chess puzzles · 4pchess.net</title>
-<meta name="description" content="Free, endless chess puzzles from the Lichess.org puzzle database. Pick a theme and a difficulty. No account, no cookies, no tracking.">
+<meta name="description" content="Free, endless chess puzzles from the Lichess.org puzzle database: every theme, puzzles by opening, the daily puzzle, a timed rush and a streak. No account, no cookies, no tracking.">
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdn.jsdelivr.net 'sha256-TdZvLjZWxBrW8/r7enk9AbcETMYgl0wRPZiBgfsY0j0='; style-src 'self' https://cdn.jsdelivr.net; img-src 'self' data:; connect-src https://lichess.org; base-uri 'none'; form-action 'none'">
 <link rel="icon" href="../favicon.svg" type="image/svg+xml">
@@ -48,14 +48,30 @@
     </section>
 
     <div class="panel">
-      <section class="card" aria-label="Your turn">
+      <nav class="tabs" role="tablist" aria-label="Puzzle modes">
+        <button type="button" role="tab" class="tab" id="tab-classic" data-mode="classic" aria-controls="panel-classic">Puzzles</button>
+        <button type="button" role="tab" class="tab" id="tab-daily" data-mode="daily" aria-controls="panel-daily">Daily</button>
+        <button type="button" role="tab" class="tab" id="tab-rush" data-mode="rush" aria-controls="panel-rush">Rush</button>
+        <button type="button" role="tab" class="tab" id="tab-streak" data-mode="streak" aria-controls="panel-streak">Streak</button>
+        <button type="button" role="tab" class="tab" id="tab-stats" data-mode="stats" aria-controls="panel-stats">My stats</button>
+      </nav>
+
+      <section class="card" id="play-card" aria-label="Your turn">
         <p class="turn"><span id="turn-swatch" class="swatch" hidden></span><span id="turn-text">Getting ready…</span></p>
+        <div id="hud" class="hud" hidden>
+          <div class="hud-item" id="hud-time-box"><span class="hud-label">Time</span><span class="hud-value" id="hud-clock">3:00</span></div>
+          <div class="hud-item"><span class="hud-label" id="hud-score-label">Score</span><span class="hud-value" id="hud-score">0</span></div>
+          <div class="hud-item"><span class="hud-label" id="hud-third-label">Mistakes</span><span class="hud-value" id="hud-third">0 of 3</span></div>
+        </div>
         <p id="status" class="status" role="status" aria-live="polite">Loading a puzzle from Lichess…</p>
         <p id="net-note" class="net-note" role="status" aria-live="polite"></p>
         <div class="actions">
           <button type="button" id="btn-hint" class="button" disabled>Hint</button>
           <button type="button" id="btn-solution" class="button" disabled>Show solution</button>
           <button type="button" id="btn-next" class="button primary">Next puzzle</button>
+          <button type="button" id="btn-skip" class="button" hidden>Skip this puzzle</button>
+          <button type="button" id="btn-end" class="button" hidden>End run</button>
+          <button type="button" id="btn-again" class="button primary" hidden>Play again</button>
           <button type="button" id="btn-flip" class="button">Flip board</button>
         </div>
         <form id="move-form" class="move-form" autocomplete="off">
@@ -65,7 +81,126 @@
         </form>
       </section>
 
-      <section class="card" aria-labelledby="info-title">
+      <div id="panel-classic" class="tab-panel" role="tabpanel" aria-labelledby="tab-classic">
+        <section class="card" aria-labelledby="pick-title">
+          <h2 id="pick-title">Choose your puzzles</h2>
+          <fieldset class="source">
+            <legend>Puzzles by</legend>
+            <label><input type="radio" name="source" value="theme" id="source-theme"> Theme</label>
+            <label><input type="radio" name="source" value="opening" id="source-opening"> Opening</label>
+          </fieldset>
+          <div id="theme-picker">
+            <label class="field" for="pick-theme"><span>Theme</span>
+              <select id="pick-theme"></select>
+            </label>
+            <p id="theme-desc" class="fine-print theme-desc"></p>
+          </div>
+          <div id="opening-picker" hidden>
+            <label class="field" for="opening-search"><span>Find an opening</span>
+              <input type="search" id="opening-search" placeholder="For example Sicilian or Caro-Kann" spellcheck="false" autocomplete="off">
+            </label>
+            <div id="opening-list" class="opening-list" role="radiogroup" aria-label="Opening"></div>
+            <p id="opening-count" class="fine-print"></p>
+          </div>
+          <label class="field" for="pick-difficulty"><span>Difficulty</span>
+            <select id="pick-difficulty">
+              <option value="easiest">Easiest</option>
+              <option value="easier">Easier</option>
+              <option value="normal">Normal</option>
+              <option value="harder">Harder</option>
+              <option value="hardest">Hardest</option>
+            </select>
+          </label>
+          <label class="check" for="auto-next"><input type="checkbox" id="auto-next">
+            <span>Go to the next puzzle by itself after a solve</span></label>
+          <p id="pick-note" class="fine-print" role="status"></p>
+          <p class="fine-print">Difficulty is set around a 1500 rating, because Lichess does not know
+          who you are. A wrong move or Show solution counts as a miss; a hint keeps the puzzle off
+          your record unless you also make a wrong move.</p>
+        </section>
+      </div>
+
+      <div id="panel-daily" class="tab-panel" role="tabpanel" aria-labelledby="tab-daily" hidden>
+        <section class="card" aria-labelledby="daily-title">
+          <h2 id="daily-title">Daily puzzle</h2>
+          <p>Lichess's puzzle of the day: the same puzzle for everyone, and a new one each day.</p>
+          <p id="daily-note" class="fine-print" role="status"></p>
+        </section>
+      </div>
+
+      <div id="panel-rush" class="tab-panel" role="tabpanel" aria-labelledby="tab-rush" hidden>
+        <section class="card" aria-labelledby="rush-title">
+          <h2 id="rush-title">Puzzle Rush</h2>
+          <p>Solve as many puzzles as you can. They start easy and get harder as you go. Three
+          mistakes end the run.</p>
+          <div id="rush-start" class="mode-buttons">
+            <button type="button" class="button primary" data-rush="rush3">3 minutes</button>
+            <button type="button" class="button primary" data-rush="rush5">5 minutes</button>
+            <button type="button" class="button primary" data-rush="survival">Survival (no clock)</button>
+          </div>
+          <dl class="stats bests">
+            <dt>Best, 3 minutes</dt><dd id="best-rush3">0</dd>
+            <dt>Best, 5 minutes</dt><dd id="best-rush5">0</dd>
+            <dt>Best, Survival</dt><dd id="best-survival">0</dd>
+          </dl>
+          <p class="fine-print">No hints during a run. A wrong move counts as a mistake and the next
+          puzzle comes straight away. The clock stops while puzzles are loading. Leaving this tab
+          ends the run.</p>
+          <div id="rush-summary" class="summary" hidden></div>
+        </section>
+      </div>
+
+      <div id="panel-streak" class="tab-panel" role="tabpanel" aria-labelledby="tab-streak" hidden>
+        <section class="card" aria-labelledby="streak-title">
+          <h2 id="streak-title">Puzzle Streak</h2>
+          <p>Solve puzzles in a row. They get harder as you go, and one wrong move ends the streak.
+          You can skip one puzzle in each run. There is no clock.</p>
+          <div id="streak-start" class="mode-buttons">
+            <button type="button" class="button primary" id="btn-streak-start">Start a streak</button>
+          </div>
+          <dl class="stats bests">
+            <dt>Best streak</dt><dd id="best-streak">0</dd>
+          </dl>
+          <p class="fine-print">No hints during a streak. Leaving this tab ends the run.</p>
+          <div id="streak-summary" class="summary" hidden></div>
+        </section>
+      </div>
+
+      <div id="panel-stats" class="tab-panel" role="tabpanel" aria-labelledby="tab-stats" hidden>
+        <section class="card" aria-labelledby="stats-title">
+          <h2 id="stats-title">My stats</h2>
+          <h3>Puzzles and daily puzzles</h3>
+          <dl class="stats">
+            <dt>Rating estimate</dt><dd id="stat-rating">1500</dd>
+            <dt>Solved</dt><dd id="stat-solved">0 of 0</dd>
+            <dt>Success rate</dt><dd id="stat-rate">none yet</dd>
+            <dt>Solves in a row</dt><dd id="stat-streak">0</dd>
+            <dt>Most in a row</dt><dd id="stat-best">0</dd>
+          </dl>
+          <h3>Best scores</h3>
+          <dl class="stats">
+            <dt>Rush, 3 minutes</dt><dd id="dash-rush3">0</dd>
+            <dt>Rush, 5 minutes</dt><dd id="dash-rush5">0</dd>
+            <dt>Rush, Survival</dt><dd id="dash-survival">0</dd>
+            <dt>Streak</dt><dd id="dash-streak">0</dd>
+          </dl>
+          <h3>By theme</h3>
+          <p class="fine-print">Every puzzle you finish in any mode counts for each of its themes.</p>
+          <div class="table-box">
+            <table class="theme-table">
+              <thead><tr><th scope="col">Theme</th><th scope="col">Solved</th><th scope="col">Missed</th><th scope="col">Success</th></tr></thead>
+              <tbody id="theme-rows"></tbody>
+            </table>
+          </div>
+          <p class="fine-print">The rating is a rough local estimate, not a Lichess rating. All of this
+          is kept only in this browser. To avoid repeats in Rush and Streak, the page also remembers
+          which puzzles you have seen recently; Reset keeps that list.</p>
+          <button type="button" id="btn-reset" class="button">Reset my stats</button>
+          <p id="reset-note" class="fine-print" role="status"></p>
+        </section>
+      </div>
+
+      <section class="card" id="info-card" aria-labelledby="info-title">
         <h2 id="info-title">This puzzle</h2>
         <p id="meta" class="meta">No puzzle loaded yet.</p>
         <details id="themes-box" class="themes-box">
@@ -81,88 +216,25 @@
         </div>
       </section>
 
-      <section class="card" aria-labelledby="pick-title">
-        <h2 id="pick-title">Choose your puzzles</h2>
-        <label class="field" for="pick-theme"><span>Theme</span>
-          <select id="pick-theme">
-            <option value="mix">Mix of everything</option>
-            <optgroup label="Checkmates">
-              <option value="mateIn1">Mate in 1</option>
-              <option value="mateIn2">Mate in 2</option>
-              <option value="mateIn3">Mate in 3</option>
-              <option value="mateIn4">Mate in 4</option>
-              <option value="mate">Any checkmate</option>
-              <option value="backRankMate">Back-rank mate</option>
-              <option value="smotheredMate">Smothered mate</option>
-            </optgroup>
-            <optgroup label="Tactics">
-              <option value="fork">Fork</option>
-              <option value="pin">Pin</option>
-              <option value="skewer">Skewer</option>
-              <option value="discoveredAttack">Discovered attack</option>
-              <option value="doubleCheck">Double check</option>
-              <option value="hangingPiece">Hanging piece</option>
-              <option value="trappedPiece">Trapped piece</option>
-              <option value="sacrifice">Sacrifice</option>
-              <option value="deflection">Deflection</option>
-              <option value="attraction">Attraction</option>
-              <option value="quietMove">Quiet move</option>
-              <option value="zugzwang">Zugzwang</option>
-              <option value="promotion">Promotion</option>
-            </optgroup>
-            <optgroup label="Stage of the game">
-              <option value="opening">Opening</option>
-              <option value="middlegame">Middlegame</option>
-              <option value="endgame">Endgame</option>
-              <option value="rookEndgame">Rook endgame</option>
-              <option value="pawnEndgame">Pawn endgame</option>
-            </optgroup>
-            <optgroup label="Length">
-              <option value="oneMove">One move</option>
-              <option value="short">Short (2 moves)</option>
-              <option value="long">Long (3 moves)</option>
-              <option value="veryLong">Very long (4 or more moves)</option>
-            </optgroup>
-          </select>
-        </label>
-        <label class="field" for="pick-difficulty"><span>Difficulty</span>
-          <select id="pick-difficulty">
-            <option value="easier">Easier</option>
-            <option value="normal">Normal</option>
-            <option value="harder">Harder</option>
-          </select>
-        </label>
-        <label class="check" for="auto-next"><input type="checkbox" id="auto-next">
-          <span>Go to the next puzzle by itself after a solve</span></label>
-        <p id="pick-note" class="fine-print" role="status"></p>
-        <p class="fine-print">Difficulty is set around a 1500 rating, because Lichess does not know
-        who you are.</p>
-      </section>
-
-      <section class="card" aria-labelledby="stats-title">
-        <h2 id="stats-title">Your stats</h2>
-        <dl class="stats">
-          <dt>Streak</dt><dd id="stat-streak">0</dd>
-          <dt>Best streak</dt><dd id="stat-best">0</dd>
-          <dt>Solved</dt><dd id="stat-solved">0 of 0</dd>
-          <dt>Rating estimate</dt><dd id="stat-rating">1500</dd>
-        </dl>
-        <p class="fine-print">A puzzle counts as solved when you find every move with no wrong move
-        and without Show solution. A hint keeps the puzzle off your record unless you also make a
-        wrong move. The rating is a rough local estimate, not a Lichess rating. These stats are kept
-        only in this browser.</p>
-        <button type="button" id="btn-reset" class="button">Reset my stats</button>
-        <p id="reset-note" class="fine-print" role="status"></p>
+      <section class="card limits" aria-labelledby="limits-title">
+        <h2 id="limits-title">What this page cannot do</h2>
+        <ul>
+          <li>Live head-to-head modes, such as chess.com's Puzzle Battle or Lichess's Puzzle
+          Racer, need a game server that matches players. This site has no server, so they are not
+          here.</li>
+          <li>chess.com's own puzzles belong to chess.com and are not available here.</li>
+          <li>Every puzzle on this page comes from the Lichess puzzle database.</li>
+        </ul>
       </section>
     </div>
   </div>
 </main>
 
 <footer class="page-footer">
-  <p>Puzzles from the <a href="https://database.lichess.org/#puzzles">Lichess.org puzzle
-  database</a> (CC0), fetched from <a href="https://lichess.org/api">Lichess's public API</a>.
-  Your browser asks lichess.org for each puzzle directly, without cookies. 4pchess.net is not
-  affiliated with Lichess.</p>
+  <p>All puzzles on this page come from the <a href="https://database.lichess.org/#puzzles">Lichess.org
+  puzzle database</a> (CC0), fetched from <a href="https://lichess.org/api">Lichess's public API</a>.
+  Your browser asks lichess.org for them directly, without cookies. Theme and opening keys follow
+  Lichess's own lists. 4pchess.net is not affiliated with Lichess.</p>
   <p>The board is <a href="https://github.com/lichess-org/chessground">chessground</a> 9.2.1,
   free software under the <a href="https://www.gnu.org/licenses/gpl-3.0.html">GNU General Public
   License version 3 or later</a>; its source is at
