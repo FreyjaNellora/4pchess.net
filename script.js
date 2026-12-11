@@ -67,6 +67,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
   choices.forEach(function (c) {
     var input = document.getElementById(c.id);
+    if (!input) return; /* pages without the choices box (e.g. rules/) */
     input.addEventListener("change", function () {
       if (storeSet(c.key, input.checked ? "on" : "off")) {
         announce("Saved. This preference stays in this browser only.");
@@ -78,9 +79,10 @@ document.addEventListener("DOMContentLoaded", function () {
     input.checked = storeGet(c.key) === "on";
   });
 
-  document.getElementById("delete-stored").addEventListener("click", function () {
+  var deleteStored = document.getElementById("delete-stored");
+  if (deleteStored) deleteStored.addEventListener("click", function () {
     Object.keys(KEYS).forEach(function (name) { storeRemove(KEYS[name]); });
-    choices.forEach(function (c) { document.getElementById(c.id).checked = false; });
+    choices.forEach(function (c) { var el = document.getElementById(c.id); if (el) el.checked = false; });
     applyTheme(systemPrefersDark() ? "dark" : "light");
     announce("Deleted everything this page stored on this device.");
   });
