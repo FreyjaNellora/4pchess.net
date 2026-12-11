@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Chess puzzles · 4pchess.net</title>
-<meta name="description" content="Free, endless chess puzzles from the Lichess.org puzzle database: every theme, puzzles by opening, the daily puzzle, a timed rush and a streak. No account, no cookies, no tracking.">
+<meta name="description" content="Free chess puzzles and lessons for every level: mates in 1 to 6, mating nets, queen sacrifices, zugzwang, forks, pins and more. A puzzle library hosted on this site, from the Lichess puzzle database. No account, no cookies, no tracking.">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdn.jsdelivr.net 'sha256-TdZvLjZWxBrW8/r7enk9AbcETMYgl0wRPZiBgfsY0j0='; style-src 'self' https://cdn.jsdelivr.net; img-src 'self' data:; connect-src https://lichess.org; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdn.jsdelivr.net 'sha256-TdZvLjZWxBrW8/r7enk9AbcETMYgl0wRPZiBgfsY0j0='; style-src 'self' https://cdn.jsdelivr.net; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'">
 <link rel="icon" href="../favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/chessground@9.2.1/assets/chessground.base.css" integrity="sha384-xC640aoNTmtjZ0u134MQFxX+je+vedHUFNkXCvU7TQRU6ZJgXpTl8bUDKaIDraBz" crossorigin="anonymous">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/chessground@9.2.1/assets/chessground.brown.css" integrity="sha384-BOHDSPzSgAbblQj2oGFHTWz+sWwCOqcRGvWayvQbBFFk1HVv+9g3l8ZJuKUo/H13" crossorigin="anonymous">
@@ -26,7 +26,7 @@
     <a class="logo-link" href="../"><img src="../favicon.svg" alt="4pchess.net home" width="36" height="36"></a>
     <div class="header-text">
       <h1>Chess puzzles</h1>
-      <p class="tagline">Free and endless, from the Lichess puzzle database</p>
+      <p class="tagline">Free puzzles and lessons for players of every level</p>
     </div>
   </div>
   <nav class="site-nav" aria-label="Site">
@@ -50,10 +50,11 @@
     <div class="panel">
       <nav class="tabs" role="tablist" aria-label="Puzzle modes">
         <button type="button" role="tab" class="tab" id="tab-classic" data-mode="classic" aria-controls="panel-classic">Puzzles</button>
+        <button type="button" role="tab" class="tab" id="tab-learn" data-mode="learn" aria-controls="panel-learn">Learn</button>
         <button type="button" role="tab" class="tab" id="tab-daily" data-mode="daily" aria-controls="panel-daily">Daily</button>
         <button type="button" role="tab" class="tab" id="tab-rush" data-mode="rush" aria-controls="panel-rush">Rush</button>
         <button type="button" role="tab" class="tab" id="tab-streak" data-mode="streak" aria-controls="panel-streak">Streak</button>
-        <button type="button" role="tab" class="tab" id="tab-stats" data-mode="stats" aria-controls="panel-stats">My stats</button>
+        <button type="button" role="tab" class="tab" id="tab-stats" data-mode="stats" aria-controls="panel-stats">Stats</button>
       </nav>
 
       <section class="card" id="play-card" aria-label="Your turn">
@@ -63,7 +64,7 @@
           <div class="hud-item"><span class="hud-label" id="hud-score-label">Score</span><span class="hud-value" id="hud-score">0</span></div>
           <div class="hud-item"><span class="hud-label" id="hud-third-label">Mistakes</span><span class="hud-value" id="hud-third">0 of 3</span></div>
         </div>
-        <p id="status" class="status" role="status" aria-live="polite">Loading a puzzle from Lichess…</p>
+        <p id="status" class="status" role="status" aria-live="polite">Loading the puzzle library…</p>
         <p id="net-note" class="net-note" role="status" aria-live="polite"></p>
         <div class="actions">
           <button type="button" id="btn-hint" class="button" disabled>Hint</button>
@@ -84,6 +85,10 @@
       <div id="panel-classic" class="tab-panel" role="tabpanel" aria-labelledby="tab-classic">
         <section class="card" aria-labelledby="pick-title">
           <h2 id="pick-title">Choose your puzzles</h2>
+          <div id="practice-banner" class="practice-banner" hidden>
+            <p id="practice-text"></p>
+            <button type="button" id="btn-practice-stop" class="button">Stop practising</button>
+          </div>
           <fieldset class="source">
             <legend>Puzzles by</legend>
             <label><input type="radio" name="source" value="theme" id="source-theme"> Theme</label>
@@ -114,17 +119,58 @@
           <label class="check" for="auto-next"><input type="checkbox" id="auto-next">
             <span>Go to the next puzzle by itself after a solve</span></label>
           <p id="pick-note" class="fine-print" role="status"></p>
-          <p class="fine-print">Difficulty is set around a 1500 rating, because Lichess does not know
-          who you are. A wrong move or Show solution counts as a miss; a hint keeps the puzzle off
-          your record unless you also make a wrong move.</p>
+          <p class="fine-print">Difficulty is set around your own rating estimate (see Stats), which
+          starts at 1500 and follows your results. A wrong move or Show solution counts as a miss; a
+          hint keeps the puzzle off your record unless you also make a wrong move. Puzzles you have
+          seen recently are not repeated.</p>
+        </section>
+      </div>
+
+      <div id="panel-learn" class="tab-panel" role="tabpanel" aria-labelledby="tab-learn" hidden>
+        <section class="card" id="lesson-index" aria-labelledby="learn-title">
+          <h2 id="learn-title">Lessons</h2>
+          <p>Short lessons, from first checkmates to advanced ideas. Each one explains the idea, shows
+          how to spot it, walks through three real examples move by move, and ends with practice
+          puzzles that start easy.</p>
+          <div id="lesson-list"></div>
+        </section>
+        <section class="card lesson" id="lesson-view" hidden>
+          <button type="button" id="lesson-back" class="link-button">← All lessons</button>
+          <p id="lesson-level" class="lesson-level"></p>
+          <h2 id="lesson-title"></h2>
+          <h3 id="example-title">Example</h3>
+          <p id="example-comment" class="status example-comment" role="status" aria-live="polite"></p>
+          <div class="stepper">
+            <button type="button" id="step-back" class="button">◀ Back</button>
+            <span id="step-count" class="step-count"></span>
+            <button type="button" id="step-next" class="button primary">Next move ▶</button>
+          </div>
+          <div class="example-nav">
+            <button type="button" id="example-prev" class="button">Previous example</button>
+            <button type="button" id="example-next" class="button">Next example</button>
+          </div>
+          <div id="lesson-body" class="lesson-body"></div>
+          <div id="practice-buttons" class="practice-buttons"></div>
         </section>
       </div>
 
       <div id="panel-daily" class="tab-panel" role="tabpanel" aria-labelledby="tab-daily" hidden>
         <section class="card" aria-labelledby="daily-title">
           <h2 id="daily-title">Daily puzzle</h2>
-          <p>Lichess's puzzle of the day: the same puzzle for everyone, and a new one each day.</p>
+          <p>One puzzle for each calendar day, the same for everyone, taken from the archive of
+          Lichess's daily puzzles (December 2020 onwards). Today's puzzle is the one Lichess chose for
+          this date in the most recent year in the archive.</p>
           <p id="daily-note" class="fine-print" role="status"></p>
+          <div class="archive">
+            <label class="field" for="daily-date"><span>Puzzle archive: pick a date</span>
+              <input type="date" id="daily-date">
+            </label>
+            <div class="archive-buttons">
+              <button type="button" id="daily-prev" class="button">Earlier</button>
+              <button type="button" id="daily-today" class="button">Today</button>
+              <button type="button" id="daily-next" class="button">Later</button>
+            </div>
+          </div>
         </section>
       </div>
 
@@ -169,7 +215,7 @@
       <div id="panel-stats" class="tab-panel" role="tabpanel" aria-labelledby="tab-stats" hidden>
         <section class="card" aria-labelledby="stats-title">
           <h2 id="stats-title">My stats</h2>
-          <h3>Puzzles and daily puzzles</h3>
+          <h3>Puzzles, practice and daily puzzles</h3>
           <dl class="stats">
             <dt>Rating estimate</dt><dd id="stat-rating">1500</dd>
             <dt>Solved</dt><dd id="stat-solved">0 of 0</dd>
@@ -193,8 +239,8 @@
             </table>
           </div>
           <p class="fine-print">The rating is a rough local estimate, not a Lichess rating. All of this
-          is kept only in this browser. To avoid repeats in Rush and Streak, the page also remembers
-          which puzzles you have seen recently; Reset keeps that list.</p>
+          is kept only in this browser. To avoid repeats, the page also remembers which puzzles you
+          have seen recently; Reset keeps that list.</p>
           <button type="button" id="btn-reset" class="button">Reset my stats</button>
           <p id="reset-note" class="fine-print" role="status"></p>
         </section>
@@ -223,7 +269,8 @@
           Racer, need a game server that matches players. This site has no server, so they are not
           here.</li>
           <li>chess.com's own puzzles belong to chess.com and are not available here.</li>
-          <li>Every puzzle on this page comes from the Lichess puzzle database.</li>
+          <li>Every puzzle on this page comes from the Lichess puzzle database and is stored on this
+          site; nothing is fetched from Lichess while you play.</li>
         </ul>
       </section>
     </div>
@@ -231,10 +278,11 @@
 </main>
 
 <footer class="page-footer">
-  <p>All puzzles on this page come from the <a href="https://database.lichess.org/#puzzles">Lichess.org
-  puzzle database</a> (CC0), fetched from <a href="https://lichess.org/api">Lichess's public API</a>.
-  Your browser asks lichess.org for them directly, without cookies. Theme and opening keys follow
-  Lichess's own lists. 4pchess.net is not affiliated with Lichess.</p>
+  <p>Puzzles from the <a href="https://database.lichess.org/#puzzles">Lichess.org puzzle
+  database</a> (CC0), hosted on this site: 257,488 well-tested puzzles (at least 50 plays, a settled
+  rating and good player votes). The extra tags (exact mate lengths, mate in 7 or more, queen
+  sacrifice and mating net) are computed by this site. Daily puzzles are Lichess's past daily puzzles.
+  Lessons and descriptions are written for this site. 4pchess.net is not affiliated with Lichess.</p>
   <p>The board is <a href="https://github.com/lichess-org/chessground">chessground</a> 9.2.1,
   free software under the <a href="https://www.gnu.org/licenses/gpl-3.0.html">GNU General Public
   License version 3 or later</a>; its source is at

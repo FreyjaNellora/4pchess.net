@@ -1,29 +1,34 @@
-/* 4pchess.net chess puzzles: theme and opening lists.
+/* 4pchess.net chess puzzles: theme and opening names.
  * Offered under the GNU General Public License, version 3 (GPL-3.0).
  * Source: https://github.com/FreyjaNellora/4pchess.net
  *
- * Theme keys, names and groups follow Lichess's own puzzle theme list
- * (in the order Lichess uses). The one-line descriptions are written for
- * this page. Opening keys are Lichess's puzzle opening families, with the
- * puzzle counts Lichess listed on 11 December 2026.
+ * Theme keys and names follow Lichess's puzzle themes, plus tags computed
+ * for this site's library: exact mate lengths (mateIn1 to mateIn6, and
+ * mateIn7plus), queenSacrifice and matingNet. Note that here mateIn5 means
+ * exactly five moves (on Lichess it means five or more). The one-line
+ * descriptions are written for this page. Only themes that the library
+ * holds are offered.
  */
 
-/* [key, name, description] in groups. "mate" appears under Mates and Goals,
- * as on Lichess. */
+/* [key, name, description] in groups. */
 export const THEME_GROUPS = [
   { name: "Recommended", themes: [
-    ["mix", "Healthy mix", "Puzzles of every kind, mixed together, as in real games."],
+    ["mix", "Healthy mix", "Puzzles from every stage of the game, mixed together, as in real games."],
   ] },
-  { name: "Phases", themes: [
-    ["opening", "Opening", "A tactic in the first phase of the game."],
-    ["middlegame", "Middlegame", "A tactic in the middle phase of the game."],
-    ["endgame", "Endgame", "A tactic in the last phase of the game."],
-    ["rookEndgame", "Rook endgame", "An endgame with only rooks and pawns left."],
-    ["bishopEndgame", "Bishop endgame", "An endgame with only bishops and pawns left."],
-    ["pawnEndgame", "Pawn endgame", "An endgame with only pawns left."],
-    ["knightEndgame", "Knight endgame", "An endgame with only knights and pawns left."],
-    ["queenEndgame", "Queen endgame", "An endgame with only queens and pawns left."],
-    ["queenRookEndgame", "Queen and Rook", "An endgame with only queens, rooks and pawns left."],
+  { name: "Checkmates by length", themes: [
+    ["mateIn1", "Mate in 1", "Checkmate in one move."],
+    ["mateIn2", "Mate in 2", "Checkmate in exactly two moves."],
+    ["mateIn3", "Mate in 3", "Checkmate in exactly three moves."],
+    ["mateIn4", "Mate in 4", "Checkmate in exactly four moves."],
+    ["mateIn5", "Mate in 5", "Checkmate in exactly five moves."],
+    ["mateIn6", "Mate in 6", "Checkmate in exactly six moves."],
+    ["mateIn7plus", "Mate in 7 or more", "A long forced mate of seven moves or more."],
+    ["mate", "Any checkmate", "Win the game by checkmate, in any number of moves."],
+  ] },
+  { name: "Sacrifices and mating nets", themes: [
+    ["queenSacrifice", "Queen sacrifice", "Give up your queen for good: what it opens up is worth more than the queen."],
+    ["matingNet", "Mating net", "A forced mate where at least one of your moves is not a check: you close the net, then mate."],
+    ["sacrifice", "Sacrifice", "Give up material now to win more back after forced moves."],
   ] },
   { name: "Motifs", themes: [
     ["advancedPawn", "Advanced pawn", "One of your pawns is far up the board, perhaps close to promoting."],
@@ -37,35 +42,27 @@ export const THEME_GROUPS = [
     ["kingsideAttack", "Kingside attack", "Attack a king that has castled on the king's side."],
     ["pin", "Pin", "A piece cannot move without exposing a more valuable piece behind it."],
     ["queensideAttack", "Queenside attack", "Attack a king that has castled on the queen's side."],
-    ["sacrifice", "Sacrifice", "Give up material now to win more back after forced moves."],
     ["skewer", "Skewer", "Attack a valuable piece so that it moves away and exposes a piece behind it: a pin in reverse."],
     ["trappedPiece", "Trapped piece", "A piece has no safe square left and will be lost."],
   ] },
   { name: "Advanced", themes: [
-    ["attraction", "Attraction", "Lure an opposing piece onto a square where a follow-up tactic works."],
+    ["attraction", "Attraction (decoy)", "Lure an opposing piece onto a square where a follow-up tactic works."],
     ["clearance", "Clearance", "Clear a square, file or diagonal, often with a threat, for a follow-up idea."],
     ["collinearMove", "Collinear move", "Two pieces face each other on a line, and one slides along that line without taking."],
     ["discoveredCheck", "Discovered check", "Move a piece to uncover a check from the piece behind it."],
     ["defensiveMove", "Defensive move", "Find the exact move or moves that stop you losing material or your advantage."],
     ["deflection", "Deflection", "Draw an opposing piece away from a job it is doing, such as guarding a square."],
     ["interference", "Interference", "Put a piece between two opposing pieces to cut the line that links them."],
-    ["intermezzo", "Intermezzo", "Before the expected move, play an in-between move with a threat that must be answered."],
+    ["intermezzo", "In-between move", "Before the expected move, play an in-between move with a threat that must be answered."],
     ["quietMove", "Quiet move", "A move with no check, capture or direct threat that sets up a threat that cannot be stopped."],
-    ["xRayAttack", "X-Ray attack", "A piece attacks or defends a square through an opposing piece."],
+    ["xRayAttack", "X-ray attack", "A piece attacks or defends a square through an opposing piece."],
     ["zugzwang", "Zugzwang", "The opponent has to move, and every move makes their position worse."],
   ] },
-  { name: "Mates", themes: [
-    ["mate", "Checkmate", "Win the game by checkmate."],
-    ["mateIn1", "Mate in 1", "Checkmate in one move."],
-    ["mateIn2", "Mate in 2", "Checkmate in two moves."],
-    ["mateIn3", "Mate in 3", "Checkmate in three moves."],
-    ["mateIn4", "Mate in 4", "Checkmate in four moves."],
-    ["mateIn5", "Mate in 5 or more", "A long mating line of five moves or more."],
-  ] },
-  { name: "Mate themes", themes: [
+  { name: "Mate patterns", themes: [
+    ["backRankMate", "Back rank mate", "Mate on the back rank, where the king is boxed in by its own pieces."],
+    ["smotheredMate", "Smothered mate", "A knight gives mate to a king that is boxed in by its own pieces."],
     ["anastasiaMate", "Anastasia's mate", "A knight and a rook or queen trap the king between the edge of the board and one of its own pieces."],
     ["arabianMate", "Arabian mate", "A knight and a rook trap the king in a corner."],
-    ["backRankMate", "Back rank mate", "Mate on the back rank, where the king is boxed in by its own pieces."],
     ["balestraMate", "Balestra mate", "A bishop gives mate while a queen covers the other escape squares."],
     ["blindSwineMate", "Blind Swine mate", "Two rooks mate a king that is boxed into a two-by-two area."],
     ["bodenMate", "Boden's mate", "Two bishops on crossing diagonals mate a king hemmed in by its own pieces."],
@@ -81,7 +78,6 @@ export const THEME_GROUPS = [
     ["swallowstailMate", "Swallow's tail mate", "A mate whose pieces form a V shape around the king, like a swallow's tail."],
     ["triangleMate", "Triangle mate", "A queen and a rook one square from the king, on one line with a gap between them, form a mating triangle."],
     ["vukovicMate", "Vuković mate", "A rook gives mate, backed by a third piece, while a knight covers the king's escape squares."],
-    ["smotheredMate", "Smothered mate", "A knight gives mate to a king that is boxed in by its own pieces."],
   ] },
   { name: "Special moves", themes: [
     ["castling", "Castling", "Castle to bring the king to safety and the rook into play."],
@@ -89,11 +85,21 @@ export const THEME_GROUPS = [
     ["promotion", "Promotion", "Promote a pawn to a queen, rook, bishop or knight."],
     ["underPromotion", "Underpromotion", "Promote a pawn to a knight, bishop or rook instead of a queen."],
   ] },
+  { name: "Phases", themes: [
+    ["opening", "Opening", "A tactic in the first phase of the game."],
+    ["middlegame", "Middlegame", "A tactic in the middle phase of the game."],
+    ["endgame", "Endgame", "A tactic in the last phase of the game."],
+    ["pawnEndgame", "Pawn endgame", "An endgame with only pawns left."],
+    ["rookEndgame", "Rook endgame", "An endgame with only rooks and pawns left."],
+    ["queenEndgame", "Queen endgame", "An endgame with only queens and pawns left."],
+    ["queenRookEndgame", "Queen and Rook", "An endgame with only queens, rooks and pawns left."],
+    ["bishopEndgame", "Bishop endgame", "An endgame with only bishops and pawns left."],
+    ["knightEndgame", "Knight endgame", "An endgame with only knights and pawns left."],
+  ] },
   { name: "Goals", themes: [
     ["equality", "Equality", "Save a losing position and reach a draw or a level game."],
     ["advantage", "Advantage", "Take your chance to win a clear advantage."],
     ["crushing", "Crushing", "Punish the opponent's blunder and win by a wide margin."],
-    ["mate", "Checkmate", "Win the game by checkmate."],
   ] },
   { name: "Lengths", themes: [
     ["oneMove", "One-move puzzle", "The puzzle is a single move."],
@@ -116,7 +122,19 @@ for (const group of THEME_GROUPS) {
   }
 }
 
-/* Lichess puzzle opening families: [key, name, puzzle count], most puzzles first. */
+/* Display name of an opening family key, e.g. "Kings_Indian_Attack_with_e6"
+ * -> "King's Indian Attack, with e6". Names known from Lichess come first. */
+const OPENING_NAMES = new Map();
+export function openingName(key) {
+  if (OPENING_NAMES.has(key)) return OPENING_NAMES.get(key);
+  return String(key)
+    .replace(/_/g, " ")
+    .replace(/\b(King|Queen|Bishop|Petrov|Anderssen|Gedult)s\b/g, "$1's")
+    .replace(/\bVant\b/g, "Van't")
+    .replace(/ with /g, ", with ");
+}
+
+/* Lichess's names for opening families: [key, name, puzzle count on Lichess]. */
 export const OPENINGS = [
   ["Sicilian_Defense", "Sicilian Defense", 207684],
   ["French_Defense", "French Defense", 88731],
@@ -240,3 +258,5 @@ export const OPENINGS = [
   ["Hippopotamus_Defense", "Hippopotamus Defense", 77],
   ["Fried_Fox_Defense", "Fried Fox Defense", 71],
 ];
+
+for (const [key, name] of OPENINGS) OPENING_NAMES.set(key, name);

@@ -4,8 +4,10 @@
  *
  * Board: chessground (GPL-3.0-or-later). Rules: chess.js (BSD-2-Clause).
  *
- * A puzzle starts one move before the solver's turn: the opponent's last
- * move is played on the board first. Events go to opts.onEvent(type, detail):
+ * A puzzle is { id, fen, moves, rating, themes }: the FEN is the position
+ * before the opponent's last move, moves[0] is that move (played on the
+ * board first), then the solver's and the opponent's moves alternate.
+ * Events go to opts.onEvent(type, detail):
  *   ready   the solver is to move for the first time
  *   wrong   a wrong move was made ({ san, first })
  *   failed  (no-retry modes) the wrong move ended the puzzle
@@ -21,46 +23,6 @@ const PROMOTION_PIECES = [
 const PIECE_NAMES = { p: "pawn", n: "knight", b: "bishop", r: "rook", q: "queen", k: "king" };
 
 export const colorName = (c) => (c === "white" ? "White" : "Black");
-
-/* SAN moves from a PGN movetext. */
-function sanTokens(pgn) {
-  return String(pgn || "")
-    .replace(/\{[^}]*\}/g, " ")
-    .split(/\s+/)
-    .map((t) => t.replace(/^\d+\.+/, ""))
-    .filter((t) => t && !/^(1-0|0-1|1\/2-1\/2|\*)$/.test(t) && !/^\$\d+$/.test(t));
-}
-
-const samePosition = (a, b) => a.split(" ").slice(0, 2).join(" ") === b.split(" ").slice(0, 2).join(" ");
-
-/* Replays the game's PGN to the position before the opponent's last move.
- * Falls back to the puzzle's own FEN if the PGN does not reach it. */
-function buildStart(game, puzzle) {
-  const tokens = sanTokens(game.pgn);
-  const n = Number.isInteger(puzzle.initialPly) ? Math.min(tokens.length, puzzle.initialPly + 1) : tokens.length;
-  if (n >= 1) {
-    try {
-      const chess = new Chess();
-      let prevLast;
-      for (let i = 0; i < n - 1; i++) {
-        const m = chess.move(tokens[i]);
-        prevLast = [m.from, m.to];
-      }
-      const last = chess.move(tokens[n - 1]);
-      const ok = !puzzle.fen || samePosition(chess.fen(), puzzle.fen);
-      chess.undo();
-      if (ok) return { chess, prevLast, lastSan: last.san };
-    } catch (e) { /* fall through to the FEN */ }
-  }
-  if (puzzle.fen) {
-    try {
-      const chess = new Chess(puzzle.fen);
-      const lm = puzzle.lastMove;
-      return { chess, prevLast: lm ? [lm.slice(0, 2), lm.slice(2, 4)] : undefined, lastSan: null };
-    } catch (e) { /* unusable */ }
-  }
-  return null;
-}
 
 /* The move a UCI string stands for in this position, without playing it.
  * Also accepts castling written as king-takes-rook (e1h1). */
@@ -89,6 +51,22 @@ export function formatLine(fen, sans) {
     white = !white;
   });
   return out.join(" ");
+}
+
+/* Every position along a line: [{ fen, lastMove, san, move }], starting
+ * with the given FEN (no move yet). Returns null if a move is illegal. */
+export function lineSteps(fen, moves) {
+  try {
+    const chess = new Chess(fen);
+    const out = [{ fen: chess.fen(), lastMove: undefined, san: "", move: null }];
+    for (const uci of moves) {
+      const m = resolveUci(chess, uci);
+      if (!m) return null;
+      const done = chess.move({ from: m.from, to: m.to, promotion: m.promotion });
+      out.push({ fen: chess.fen(), lastMove: [done.from, done.to], san: done.san, move: done });
+    }
+    return out;
+  } catch (e) { return null; }
 }
 
 /* hooks: say(text, tone), onBoardChange(fen) */
@@ -174,24 +152,22 @@ export function createPlayer(boardEl, promoEl, hooks) {
     cg.setAutoShapes([]);
   }
 
-  /* Sets up a puzzle from an API answer. Returns false if it cannot be used.
+  /* Sets up a puzzle. Returns false if it cannot be used.
    * o: { retry, introMs, replyMs, wrongMs, stepMs, onEvent } */
-  function load(data, o) {
+  function load(puzzle, o) {
     stop();
     opts = Object.assign({ retry: true, introMs: 700, replyMs: 550, wrongMs: 900, stepMs: 900 }, o || {});
     try {
-      const p = data && data.puzzle;
-      if (!p || !data.game) return false;
-      const built = buildStart(data.game, p);
-      const solution = Array.isArray(p.solution) ? p.solution.filter((u) => typeof u === "string") : [];
-      if (!built || solution.length === 0) return false;
-
-      const opponentToMove = built.lastSan !== null;
-      const solverTurn = opponentToMove ? (built.chess.turn() === "w" ? "b" : "w") : built.chess.turn();
+      const moves = Array.isArray(puzzle && puzzle.moves) ? puzzle.moves.filter((u) => typeof u === "string") : [];
+      if (!puzzle || !puzzle.fen || moves.length < 2) return false;
+      const chess = new Chess(puzzle.fen);
+      const setup = resolveUci(chess, moves[0]);
+      if (!setup) return false;
+      const solution = moves.slice(1);
 
       // Check that the whole solution can be played, and keep it in SAN.
-      const check = new Chess(built.chess.fen());
-      if (opponentToMove) check.move(built.lastSan);
+      const check = new Chess(puzzle.fen);
+      check.move({ from: setup.from, to: setup.to, promotion: setup.promotion });
       const startFen = check.fen();
       const sans = [];
       for (const uci of solution) {
@@ -201,16 +177,16 @@ export function createPlayer(boardEl, promoEl, hooks) {
         sans.push(m.san);
       }
 
-      P.data = data;
+      P.data = puzzle;
       P.puzzle = {
-        id: String(p.id),
-        rating: Number.isFinite(p.rating) ? p.rating : NaN,
-        themes: Array.isArray(p.themes) ? p.themes.map(String) : [],
+        id: String(puzzle.id),
+        rating: Number.isFinite(puzzle.rating) ? puzzle.rating : NaN,
+        themes: Array.isArray(puzzle.themes) ? puzzle.themes.map(String) : [],
         solution,
       };
-      P.chess = built.chess;
-      P.lastMove = built.prevLast;
-      P.solverColor = solverTurn === "w" ? "white" : "black";
+      P.chess = chess;
+      P.lastMove = undefined;
+      P.solverColor = chess.turn() === "w" ? "black" : "white";
       P.step = 0;
       P.startFen = startFen;
       P.sans = sans;
@@ -218,22 +194,30 @@ export function createPlayer(boardEl, promoEl, hooks) {
       P.hinted = false;
 
       cg.set({ orientation: P.solverColor });
-      if (opponentToMove) {
-        P.phase = "intro";
-        sync({ shapes: [] });
-        say(`${colorName(P.solverColor === "white" ? "black" : "white")} is about to move…`);
-        later(opts.introMs, () => {
-          const m = P.chess.move(built.lastSan);
-          P.lastMove = [m.from, m.to];
-          begin(`Your opponent played ${m.san}. Find the best move for ${colorName(P.solverColor)}.`);
-        });
-      } else {
-        begin(`Find the best move for ${colorName(P.solverColor)}.`);
-      }
+      P.phase = "intro";
+      sync({ shapes: [] });
+      say(`${colorName(P.solverColor === "white" ? "black" : "white")} is about to move…`);
+      later(opts.introMs, () => {
+        const m = P.chess.move({ from: setup.from, to: setup.to, promotion: setup.promotion });
+        P.lastMove = [m.from, m.to];
+        begin(`Your opponent played ${m.san}. Find the best move for ${colorName(P.solverColor)}.`);
+      });
       return true;
     } catch (e) {
       return false;
     }
+  }
+
+  /* Shows a position without play (used by the lessons). */
+  function view(fen, lastMove, orientation, shapes) {
+    stop();
+    try {
+      P.chess = new Chess(fen);
+    } catch (e) { return; }
+    P.puzzle = null;
+    P.lastMove = lastMove;
+    if (orientation) cg.set({ orientation });
+    sync({ shapes: shapes || [] });
   }
 
   function begin(message) {
@@ -425,7 +409,7 @@ export function createPlayer(boardEl, promoEl, hooks) {
   promoEl.addEventListener("click", (e) => { if (e.target === promoEl) closePromotion(null); });
 
   return {
-    load, stop, hint, showSolution, playTyped,
+    load, stop, hint, showSolution, playTyped, view,
     flip: () => cg.toggleOrientation(),
     fen: () => (P.chess ? P.chess.fen() : ""),
     get phase() { return P.phase; },

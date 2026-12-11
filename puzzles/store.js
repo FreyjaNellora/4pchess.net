@@ -11,9 +11,9 @@ const KEYS = {
   themes: "puzzles.themes",        // per theme: [solved, missed]
   bests: "puzzles.bests",          // best rush and streak scores
   settings: "puzzles.settings",    // picker choices (kept by Reset)
-  daily: "puzzles.daily",          // today's daily puzzle, so it is fetched once (kept by Reset)
   dailyDone: "puzzles.dailyDone",  // daily puzzle ids already counted
-  seen: "puzzles.seen",            // recent Rush and Streak puzzle ids (kept by Reset)
+  seen: "puzzles.seen",            // recently shown puzzle ids, to avoid repeats (kept by Reset)
+  oldDaily: "puzzles.daily",       // no longer used; removed on load
 };
 
 export function readJson(key) {
@@ -93,15 +93,7 @@ export function recordBest(kind, score) {
   return true;
 }
 
-/* ---- daily puzzle ---- */
-const DAILY_MAX_AGE_MS = 3 * 60 * 60 * 1000;
-export function loadDailyCache() {
-  const c = readJson(KEYS.daily);
-  if (!c || !c.data || !Number.isFinite(c.at)) return null;
-  if (Date.now() - c.at > DAILY_MAX_AGE_MS || Date.now() < c.at) return null;
-  return c.data;
-}
-export function saveDailyCache(data) { writeJson(KEYS.daily, { at: Date.now(), data }); }
+/* ---- daily puzzles already counted ---- */
 export function dailyCounted(id) {
   const list = readJson(KEYS.dailyDone);
   return Array.isArray(list) && list.includes(id);
@@ -112,23 +104,42 @@ export function markDailyCounted(id) {
   writeJson(KEYS.dailyDone, list);
 }
 
-/* ---- recently seen puzzles, so Rush and Streak avoid repeats ---- */
-const SEEN_MAX = 800;
-export function loadSeen() {
-  const list = readJson(KEYS.seen);
-  return Array.isArray(list) ? list.filter((x) => typeof x === "string" && x.length < 20) : [];
+/* ---- recently shown puzzles, so no mode repeats them soon ---- */
+const SEEN_MAX = 3000;
+let seenCache = null;
+export function seenSet() {
+  if (!seenCache) {
+    const list = readJson(KEYS.seen);
+    seenCache = Array.isArray(list) ? list.filter((x) => typeof x === "string" && x.length < 20) : [];
+  }
+  return new Set(seenCache);
 }
 export function addSeen(id) {
-  const list = loadSeen();
-  if (list.includes(id)) return;
-  list.push(id);
-  writeJson(KEYS.seen, list.slice(-SEEN_MAX));
+  seenSet();
+  if (seenCache.includes(id)) return;
+  seenCache.push(id);
+  if (seenCache.length > SEEN_MAX) seenCache = seenCache.slice(-SEEN_MAX);
+  writeJson(KEYS.seen, seenCache);
 }
+removeKey(KEYS.oldDaily);
 
 /* ---- reset: all stats, theme counts and best scores (not settings) ---- */
 export function resetAll() {
+  removeKey("puzzles.practice");
   removeKey(KEYS.stats);
   removeKey(KEYS.themes);
   removeKey(KEYS.bests);
   removeKey(KEYS.dailyDone);
+}
+
+/* ---- practice band per theme, so "Practice this" resumes where you were ---- */
+const PRACTICE_KEY = "puzzles.practice";
+export function loadPracticeBand(theme) {
+  const p = readJson(PRACTICE_KEY);
+  return p && Number.isFinite(p[theme]) ? p[theme] : null;
+}
+export function savePracticeBand(theme, band) {
+  const p = readJson(PRACTICE_KEY) || {};
+  if (/^[A-Za-z0-9_-]{1,60}$/.test(theme)) p[theme] = band;
+  writeJson(PRACTICE_KEY, p);
 }
