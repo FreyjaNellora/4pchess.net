@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How four-player chess works · 4PChess</title>
+<meta name="description" content="The rules and scoring of four-player free-for-all chess, as Hornet plays it: the board, turn order, promotion, elimination, points and how the game ends.">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<link rel="stylesheet" href="../style.css">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<script src="../script.js"></script>
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+<header class="page-header">
+  <div class="header-inner">
+    <img src="../favicon.svg" alt="" width="36" height="36" class="logo">
+    <div class="header-text">
+      <h1>How four-player chess works</h1>
+      <p class="tagline"><a href="../">4pchess.net home</a> · <a href="../play/">Play Hornet</a></p>
+    </div>
+    <button type="button" id="theme-toggle" class="button theme-toggle">Dark mode</button>
+  </div>
+</header>
+<main id="main" class="page">
+
+  <section class="card">
+    <h2>In one minute</h2>
+    <ul>
+      <li>Four players, <strong>Red, Blue, Yellow and Green</strong>, each with a full chess army, share one
+      cross-shaped board.</li>
+      <li>Turns go clockwise: <strong>Red, Blue, Yellow, Green</strong>, then Red again.</li>
+      <li>Pieces move as in ordinary chess. You score <strong>points</strong> for captures, checkmates and some
+      checks.</li>
+      <li>When three players are out, or the game is drawn, it ends. <strong>The highest score wins</strong>, not
+      necessarily the last player standing.</li>
+    </ul>
+    <p class="fine-print">This is the free-for-all game as chess.com plays it. Hornet follows those rules; where
+    the official rules leave something open, the notes at the bottom say how Hornet decides it.</p>
+  </section>
+
+  <section class="card">
+    <h2>The board and the armies</h2>
+    <p>The board is a 14 by 14 square with a 3 by 3 block cut out of each corner, which leaves a cross. Each army
+    starts on one arm of the cross: <strong>Red</strong> at the bottom, <strong>Blue</strong> on the left,
+    <strong>Yellow</strong> at the top and <strong>Green</strong> on the right. Every army has the usual
+    sixteen pieces: eight pawns in front, and rooks, knights, bishops, queen and king behind them.</p>
+    <p>Each army's pawns move straight ahead, away from their own side, toward the centre and beyond:
+    Red's go up, Blue's go right, Yellow's go down and Green's go left. They capture one square diagonally
+    forward, may move two squares on their first move, and can capture <em>en passant</em>. Castling works
+    as in ordinary chess.</p>
+  </section>
+
+  <section class="card">
+    <h2>Promotion</h2>
+    <p>A pawn promotes when it reaches the <strong>middle of the board</strong>: the eighth row counted from
+    its own back row, which is just past the centre line. It becomes a queen.</p>
+    <p>A promoted queen moves exactly like a queen, but an opponent who captures it scores only
+    <strong>1 point</strong>, the value of the pawn it came from, not the 9 of an original queen.</p>
+  </section>
+
+  <section class="card">
+    <h2>Check, checkmate and being knocked out</h2>
+    <ul>
+      <li>You may never leave your own king in check, just as in ordinary chess. Any of the other three
+      players can give check.</li>
+      <li>A player is <strong>out</strong> when they are checkmated, when they resign, or when their time
+      runs out.</li>
+      <li>A player who is out stays on the board as <strong>grey pieces</strong>. Grey pieces block squares
+      and can be captured, but are worth 0 points.</li>
+      <li>After a resignation or a timeout, that player's king can keep <strong>walking</strong> (it moves
+      at random) until someone checkmates or captures it. Those points are still worth winning.</li>
+    </ul>
+  </section>
+
+  <section class="card">
+    <h2>How points are scored</h2>
+    <table class="rules-table">
+      <thead><tr><th>Capture</th><th>Points</th></tr></thead>
+      <tbody>
+        <tr><td>Pawn</td><td>1</td></tr>
+        <tr><td>Knight</td><td>3</td></tr>
+        <tr><td>Bishop</td><td>5</td></tr>
+        <tr><td>Rook</td><td>5</td></tr>
+        <tr><td>Queen</td><td>9</td></tr>
+        <tr><td>Promoted queen</td><td>1</td></tr>
+        <tr><td>Grey (knocked-out) piece</td><td>0</td></tr>
+      </tbody>
+    </table>
+    <table class="rules-table">
+      <thead><tr><th>Other scoring</th><th>Points</th></tr></thead>
+      <tbody>
+        <tr><td>Checkmating a player</td><td>20</td></tr>
+        <tr><td>Checking two kings with one move</td><td>5 (1 if the checking piece is a queen)</td></tr>
+        <tr><td>Checking three kings with one move</td><td>20 (5 if the checking piece is a queen)</td></tr>
+        <tr><td>Capturing a walking king</td><td>20</td></tr>
+        <tr><td>A draw (see below)</td><td>10 to each player still in</td></tr>
+        <tr><td>Last player left, for each other king still walking</td><td>20</td></tr>
+      </tbody>
+    </table>
+    <p class="fine-print">Stalemate also scores, but the official wording leaves who receives what partly
+    open. See the notes at the bottom.</p>
+  </section>
+
+  <section class="card">
+    <h2>How the game ends and who wins</h2>
+    <ul>
+      <li>The game ends when <strong>three players are out</strong>, or when it is <strong>drawn</strong>.</li>
+      <li>A game is drawn by <strong>threefold repetition</strong>, by the <strong>50-move rule</strong>
+      (no capture and no pawn move for 50 moves by each player still in), or when no one can checkmate any
+      more. Every player still in receives 10 points.</li>
+      <li>When only two players are left, a player who leads by <strong>more than 20 points</strong> can
+      claim the win.</li>
+      <li><strong>The highest score wins.</strong> A player knocked out early can still win if their score
+      stays highest. Players level on points share first place.</li>
+    </ul>
+  </section>
+
+  <section class="card">
+    <h2>Notes: where the official rules leave room, and how Hornet decides</h2>
+    <ul>
+      <li><strong>Who gets the checkmate points:</strong> the player whose move delivers the mate, even
+      when another player gave the earlier check.</li>
+      <li><strong>The 50-move rule</strong> counts 50 moves by each player still in the game, not 50 single
+      moves.</li>
+      <li><strong>Capturing a king that is already out</strong> (mated and grey) scores 0; capturing a
+      walking king scores 20.</li>
+      <li><strong>The current demo is behind on two draw rules.</strong> It still counts the 50-move rule as
+      200 single moves, and it does not yet call a draw when no one can checkmate any more. The next engine
+      update brings both in line with the rules above.</li>
+      <li>For the official wording, see chess.com's own rules for four-player chess.</li>
+    </ul>
+  </section>
+
+  <section class="card">
+    <h2>Coming later</h2>
+    <p>More four-player variants are planned, especially <strong>960</strong> (shuffled starting positions)
+    and <strong>Last King Standing</strong>. They will be announced on the home page's notice board.</p>
+  </section>
+
+</main>
+<footer class="page-footer">
+  <p>4pchess.net · Hornet — free and unlimited. No account, no ads, no tracking.</p>
+</footer>
+</body>
+</html>
