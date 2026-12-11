@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chess variants · 4pchess.net</title>
+<meta name="description" content="Play two-player chess variants against Fairy-Stockfish in your browser, and review your games with it.">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="data:,">
+<!-- Must run first: turns on cross-origin isolation (needed by the engine's threads).
+     Every outside file comes from jsDelivr, which sends Cross-Origin-Resource-Policy,
+     so the stricter "require-corp" mode is used in all browsers (Safari has no "credentialless"). -->
+<script>window.coi = { coepCredentialless: () => false };</script>
+<script src="coi-serviceworker.js"></script>
+<link rel="stylesheet" href="variants.css">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<header class="site">
+  <nav aria-label="Site">
+    <a href="../">4pchess.net</a>
+    <span class="sep" aria-hidden="true">/</span>
+    <span aria-current="page">Variants</span>
+  </nav>
+  <a href="../play/">Four-player chess</a>
+</header>
+
+<main>
+  <h1>Two-player chess variants</h1>
+  <p class="lead">Play chess variants against Fairy-Stockfish and review your games. The engine runs in your browser; your moves are not sent anywhere.</p>
+
+  <div id="notice" class="notice" role="status" hidden></div>
+
+  <div class="layout">
+    <section class="board-col" aria-label="Board">
+      <div id="board"></div>
+      <p id="piece-key" class="piece-key" hidden></p>
+    </section>
+
+    <section class="side">
+      <div id="tabs" class="tabs" role="tablist" aria-label="Mode">
+        <button type="button" role="tab" id="tab-play" aria-selected="true" aria-controls="panel-play">Play</button>
+        <button type="button" role="tab" id="tab-review" aria-selected="false" aria-controls="panel-review" tabindex="-1">Review</button>
+      </div>
+
+      <div id="panel-play" role="tabpanel" aria-labelledby="tab-play">
+        <div class="fields">
+          <label>Variant <select id="p-variant"></select></label>
+          <label>You play <select id="p-side">
+            <option value="w">White</option><option value="b">Black</option><option value="r">Random</option>
+          </select></label>
+          <label>Engine strength <select id="p-level"></select></label>
+        </div>
+        <p id="pending-settings" class="muted small" hidden>The new settings apply when you press New game.</p>
+        <div class="buttons">
+          <button type="button" id="p-new" class="primary">New game</button>
+          <button type="button" id="p-undo" disabled>Undo</button>
+          <button type="button" id="p-flip">Flip board</button>
+          <button type="button" id="p-pass" hidden>Pass</button>
+        </div>
+        <p id="p-status" class="status" role="status" aria-live="polite">Loading…</p>
+        <p id="p-extra" class="muted small"></p>
+        <h2>Moves</h2>
+        <div id="p-moves" class="moves" aria-live="off"></div>
+        <div class="buttons">
+          <button type="button" id="p-copy" disabled>Copy PGN</button>
+          <button type="button" id="p-review" disabled>Review this game</button>
+        </div>
+        <h2>About this variant</h2>
+        <p id="p-about" class="about"></p>
+      </div>
+
+      <div id="panel-review" role="tabpanel" aria-labelledby="tab-review" hidden>
+        <div class="buttons">
+          <button type="button" id="r-fromplay">Load the game from Play</button>
+        </div>
+        <details class="load" open>
+          <summary>Or paste a game</summary>
+          <label>PGN or moves
+            <textarea id="r-text" rows="5" spellcheck="false" placeholder="1. e4 e5 2. Nf3 Nc6 3. Bb5 a6"></textarea>
+          </label>
+          <label>Variant <select id="r-variant"></select></label>
+          <label>Starting position (FEN), if not the usual one
+            <input id="r-fen" type="text" spellcheck="false" autocomplete="off" placeholder="Leave empty for the normal start">
+          </label>
+          <div class="buttons"><button type="button" id="r-load" class="primary">Load</button></div>
+        </details>
+        <p id="r-msg" class="msg" role="status"></p>
+
+        <div id="r-nav" class="nav" hidden>
+          <div class="buttons navbtns">
+            <button type="button" id="r-first" aria-label="Go to the start">⏮</button>
+            <button type="button" id="r-prev" aria-label="Previous move">◀</button>
+            <button type="button" id="r-next" aria-label="Next move">▶</button>
+            <button type="button" id="r-last" aria-label="Go to the end">⏭</button>
+          </div>
+          <p id="r-pos" class="pos"></p>
+          <p class="muted small">Tip: the left and right arrow keys step through the game.</p>
+        </div>
+
+        <label class="check"><input type="checkbox" id="r-analyse" checked> Engine analysis (about 1 second for each position you look at)</label>
+        <div id="r-eval" class="eval" aria-live="polite"></div>
+        <p id="r-extra" class="muted small"></p>
+        <h2>Moves</h2>
+        <div id="r-moves" class="moves"></div>
+        <div class="buttons">
+          <button type="button" id="r-copy" disabled>Copy PGN</button>
+        </div>
+      </div>
+
+      <div id="copy-fallback" class="copy-fallback" hidden>
+        <p>Your browser did not allow copying. Select the text below and copy it yourself.</p>
+        <textarea rows="8" readonly></textarea>
+        <button type="button" id="copy-close">Close</button>
+      </div>
+    </section>
+  </div>
+</main>
+
+<footer class="site">
+  <p>This page uses <a href="https://github.com/fairy-stockfish/Fairy-Stockfish">Fairy-Stockfish</a>
+  (engine, in its <a href="https://github.com/fairy-stockfish/fairy-stockfish.wasm">WebAssembly build</a>)
+  and <a href="https://github.com/fairy-stockfish/Fairy-Stockfish/tree/master/tests/js">ffish.js</a> (rules),
+  both under the <a href="https://www.gnu.org/licenses/gpl-3.0.html">GNU General Public License v3.0</a> (GPL-3.0).
+  They are loaded from jsDelivr when you open the page.</p>
+  <p>This page's own code is offered under GPL-3.0 as well; its source is at
+  <a href="https://github.com/FreyjaNellora/4pchess.net">github.com/FreyjaNellora/4pchess.net</a>.
+  It also includes <a href="https://www.npmjs.com/package/coi-serviceworker">coi-serviceworker</a> (MIT licence).</p>
+  <p>No cookies, accounts or tracking. Your choice of variant, side and strength is remembered in this browser only.</p>
+</footer>
+</body>
+</html>
