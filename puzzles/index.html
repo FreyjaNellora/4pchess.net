@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chess puzzles · 4pchess.net</title>
+<meta name="description" content="Free, endless chess puzzles from the Lichess.org puzzle database. Pick a theme and a difficulty. No account, no cookies, no tracking.">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdn.jsdelivr.net 'sha256-TdZvLjZWxBrW8/r7enk9AbcETMYgl0wRPZiBgfsY0j0='; style-src 'self' https://cdn.jsdelivr.net; img-src 'self' data:; connect-src https://lichess.org; base-uri 'none'; form-action 'none'">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/chessground@9.2.1/assets/chessground.base.css" integrity="sha384-xC640aoNTmtjZ0u134MQFxX+je+vedHUFNkXCvU7TQRU6ZJgXpTl8bUDKaIDraBz" crossorigin="anonymous">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/chessground@9.2.1/assets/chessground.brown.css" integrity="sha384-BOHDSPzSgAbblQj2oGFHTWz+sWwCOqcRGvWayvQbBFFk1HVv+9g3l8ZJuKUo/H13" crossorigin="anonymous">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/chessground@9.2.1/assets/chessground.cburnett.css" integrity="sha384-t0l6ORC8cGo8/GMWCsKb4kVgvWzfwkDU8W9CXOh6Ai8dvgfMdhWl5UYMddaI835A" crossorigin="anonymous">
+<link rel="stylesheet" href="puzzles.css">
+<script src="boot.js"></script>
+<script type="importmap">
+{"integrity":{"https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js":"sha384-A9KE46F70Ao1BUdhGSxgP0+9OhPjBrpf6gsBehqG12SbeKbFWnO7bwtNT68I4xKh","https://cdn.jsdelivr.net/npm/chessground@9.2.1/dist/chessground.min.js":"sha384-b72Jxo2Osu6DZowhU2rp8NcNaS1K7+vwCkPDj0LkyHVC7l/2dPAhFfdEZ3kr9cE5"}}
+</script>
+<script type="module" src="puzzles.js"></script>
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+
+<header class="page-header">
+  <div class="header-inner">
+    <a class="logo-link" href="../"><img src="../favicon.svg" alt="4pchess.net home" width="36" height="36"></a>
+    <div class="header-text">
+      <h1>Chess puzzles</h1>
+      <p class="tagline">Free and endless, from the Lichess puzzle database</p>
+    </div>
+  </div>
+  <nav class="site-nav" aria-label="Site">
+    <a href="../">Home</a>
+    <a href="../play/">Four-player chess</a>
+    <a href="../variants/">Chess variants</a>
+    <a href="./" aria-current="page">Puzzles</a>
+  </nav>
+</header>
+
+<main id="main" class="page">
+  <div class="layout">
+    <section class="board-col" aria-label="Puzzle board">
+      <div class="board-box">
+        <div id="board"></div>
+        <div id="promo" class="promo cg-wrap" role="dialog" aria-label="Choose a piece to promote to" hidden></div>
+      </div>
+      <p class="visually-hidden">To play from the keyboard, use the "Type your move" box.</p>
+    </section>
+
+    <div class="panel">
+      <section class="card" aria-label="Your turn">
+        <p class="turn"><span id="turn-swatch" class="swatch" hidden></span><span id="turn-text">Getting ready…</span></p>
+        <p id="status" class="status" role="status" aria-live="polite">Loading a puzzle from Lichess…</p>
+        <p id="net-note" class="net-note" role="status" aria-live="polite"></p>
+        <div class="actions">
+          <button type="button" id="btn-hint" class="button" disabled>Hint</button>
+          <button type="button" id="btn-solution" class="button" disabled>Show solution</button>
+          <button type="button" id="btn-next" class="button primary">Next puzzle</button>
+          <button type="button" id="btn-flip" class="button">Flip board</button>
+        </div>
+        <form id="move-form" class="move-form" autocomplete="off">
+          <label for="move-input">Type your move (for example Nf3 or g1f3)</label>
+          <input type="text" id="move-input" spellcheck="false" autocapitalize="off" inputmode="text">
+          <button type="submit" class="button">Play</button>
+        </form>
+      </section>
+
+      <section class="card" aria-labelledby="info-title">
+        <h2 id="info-title">This puzzle</h2>
+        <p id="meta" class="meta">No puzzle loaded yet.</p>
+        <details id="themes-box" class="themes-box">
+          <summary>Themes (they can give the answer away)</summary>
+          <ul id="theme-list" class="theme-list"></ul>
+        </details>
+        <p id="solution-line" class="line" hidden></p>
+        <p><a id="lichess-link" href="https://lichess.org/training" target="_blank" rel="noopener noreferrer">View on Lichess</a></p>
+        <div class="fen-row">
+          <button type="button" id="btn-copy" class="button" disabled>Copy FEN</button>
+          <input type="text" id="fen-out" aria-label="FEN of the position on the board" readonly hidden>
+          <p id="copy-note" class="copy-note" role="status"></p>
+        </div>
+      </section>
+
+      <section class="card" aria-labelledby="pick-title">
+        <h2 id="pick-title">Choose your puzzles</h2>
+        <label class="field" for="pick-theme"><span>Theme</span>
+          <select id="pick-theme">
+            <option value="mix">Mix of everything</option>
+            <optgroup label="Checkmates">
+              <option value="mateIn1">Mate in 1</option>
+              <option value="mateIn2">Mate in 2</option>
+              <option value="mateIn3">Mate in 3</option>
+              <option value="mateIn4">Mate in 4</option>
+              <option value="mate">Any checkmate</option>
+              <option value="backRankMate">Back-rank mate</option>
+              <option value="smotheredMate">Smothered mate</option>
+            </optgroup>
+            <optgroup label="Tactics">
+              <option value="fork">Fork</option>
+              <option value="pin">Pin</option>
+              <option value="skewer">Skewer</option>
+              <option value="discoveredAttack">Discovered attack</option>
+              <option value="doubleCheck">Double check</option>
+              <option value="hangingPiece">Hanging piece</option>
+              <option value="trappedPiece">Trapped piece</option>
+              <option value="sacrifice">Sacrifice</option>
+              <option value="deflection">Deflection</option>
+              <option value="attraction">Attraction</option>
+              <option value="quietMove">Quiet move</option>
+              <option value="zugzwang">Zugzwang</option>
+              <option value="promotion">Promotion</option>
+            </optgroup>
+            <optgroup label="Stage of the game">
+              <option value="opening">Opening</option>
+              <option value="middlegame">Middlegame</option>
+              <option value="endgame">Endgame</option>
+              <option value="rookEndgame">Rook endgame</option>
+              <option value="pawnEndgame">Pawn endgame</option>
+            </optgroup>
+            <optgroup label="Length">
+              <option value="oneMove">One move</option>
+              <option value="short">Short (2 moves)</option>
+              <option value="long">Long (3 moves)</option>
+              <option value="veryLong">Very long (4 or more moves)</option>
+            </optgroup>
+          </select>
+        </label>
+        <label class="field" for="pick-difficulty"><span>Difficulty</span>
+          <select id="pick-difficulty">
+            <option value="easier">Easier</option>
+            <option value="normal">Normal</option>
+            <option value="harder">Harder</option>
+          </select>
+        </label>
+        <label class="check" for="auto-next"><input type="checkbox" id="auto-next">
+          <span>Go to the next puzzle by itself after a solve</span></label>
+        <p id="pick-note" class="fine-print" role="status"></p>
+        <p class="fine-print">Difficulty is set around a 1500 rating, because Lichess does not know
+        who you are.</p>
+      </section>
+
+      <section class="card" aria-labelledby="stats-title">
+        <h2 id="stats-title">Your stats</h2>
+        <dl class="stats">
+          <dt>Streak</dt><dd id="stat-streak">0</dd>
+          <dt>Best streak</dt><dd id="stat-best">0</dd>
+          <dt>Solved</dt><dd id="stat-solved">0 of 0</dd>
+          <dt>Rating estimate</dt><dd id="stat-rating">1500</dd>
+        </dl>
+        <p class="fine-print">A puzzle counts as solved when you find every move with no wrong move
+        and without Show solution. A hint keeps the puzzle off your record unless you also make a
+        wrong move. The rating is a rough local estimate, not a Lichess rating. These stats are kept
+        only in this browser.</p>
+        <button type="button" id="btn-reset" class="button">Reset my stats</button>
+        <p id="reset-note" class="fine-print" role="status"></p>
+      </section>
+    </div>
+  </div>
+</main>
+
+<footer class="page-footer">
+  <p>Puzzles from the <a href="https://database.lichess.org/#puzzles">Lichess.org puzzle
+  database</a> (CC0), fetched from <a href="https://lichess.org/api">Lichess's public API</a>.
+  Your browser asks lichess.org for each puzzle directly, without cookies. 4pchess.net is not
+  affiliated with Lichess.</p>
+  <p>The board is <a href="https://github.com/lichess-org/chessground">chessground</a> 9.2.1,
+  free software under the <a href="https://www.gnu.org/licenses/gpl-3.0.html">GNU General Public
+  License version 3 or later</a>; its source is at
+  <a href="https://github.com/lichess-org/chessground">github.com/lichess-org/chessground</a>.
+  This page's own code is offered under the GNU General Public License version 3 (GPL-3.0), with
+  source at <a href="https://github.com/FreyjaNellora/4pchess.net">github.com/FreyjaNellora/4pchess.net</a>.</p>
+  <p>Chess rules by <a href="https://www.npmjs.com/package/chess.js">chess.js</a> 1.4.0, under the
+  <a href="https://cdn.jsdelivr.net/npm/chess.js@1.4.0/LICENSE">BSD 2-Clause licence</a>. Both
+  libraries load from jsDelivr.</p>
+  <p>No account, no cookies, no analytics. Your stats and choices stay in this browser.</p>
+</footer>
+</body>
+</html>
