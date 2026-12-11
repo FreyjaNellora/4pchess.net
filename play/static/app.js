@@ -609,6 +609,7 @@ function renderState() {
   else if (snap.paused) text = `<b>Paused.</b> ${NAME[st.side]} is next.`;
   else text = `${NAME[st.side]} to move`;
   $('state').innerHTML = '<span>' + text + '</span>';   // one flex item, so the text wraps and centres in its two lines
+  $('state').title = $('state').textContent;
   const runBtn = $('run');
   runBtn.disabled = over || !!snap.error;
   runBtn.textContent = snap.paused ? (snap.plies.length ? 'Resume' : 'Start') : 'Pause';
