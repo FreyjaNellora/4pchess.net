@@ -1,0 +1,76 @@
+/* Presentation-only overview. No engine settings, budgets or game state are changed. */
+.experts { grid-column: 1 / -1; max-width: none; }
+.comparison-label { color: #c3a96d; font-size: 12px; }
+.expert-help { position: relative; font-size: 12px; }
+.expert-help summary { color: var(--muted); white-space: nowrap; }
+.expert-help[open] > .hint { position: absolute; z-index: 40; bottom: 25px; right: 0; width: 510px; max-width: 80vw; max-height: 45vh; overflow: auto; margin: 0; padding: 16px; border: 1px solid #52718a; border-radius: 10px; background: #142337; box-shadow: 0 12px 40px #0009; font-size: 13px; }
+.xheading { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
+.xheading h3 { min-width: 0; }
+.xenlarge { flex-shrink: 0; font-size: 12px; padding: 4px 7px; }
+.review-backdrop { position: fixed; inset: 0; z-index: 80; background: #030a14bb; backdrop-filter: blur(3px); }
+.xwin.is-expanded { display: flex !important; position: fixed; z-index: 90; inset: 6vh max(5vw, calc((100vw - 1150px)/2)); width: auto !important; height: auto !important; max-height: 88vh; overflow: auto !important; padding: 18px !important; box-shadow: 0 15px 70px #000b; border: 1px solid #526b87; }
+.xwin.is-expanded .xboard { width: min(48vh, 100%) !important; height: auto !important; max-width: none !important; max-height: none !important; margin: 0 auto; }
+.xwin.is-expanded .meta, .xwin.is-expanded .verdict { max-height: none !important; white-space: normal !important; overflow: visible !important; }
+.xwin.is-expanded .xmenu { margin-top: 0 !important; max-height: 240px !important; min-height: 100px !important; }
+.xwin.is-expanded .xrow { grid-template-columns: 26px 110px 70px 1fr !important; font-size: 14px !important; }
+.xwin.is-expanded .xrow .ln { display: block !important; }
+.xwin.is-expanded .xsteps { justify-content: center; }
+.xwin.is-expanded [data-a=label] { white-space: normal !important; max-width: none !important; }
+.xwin.is-expanded .xtrace { text-align: center; }
+@media (min-width: 1500px) and (min-height: 780px) {
+  html { height: 100%; }
+  body { height: 100dvh; overflow: hidden; display: grid; grid-template-rows: auto auto minmax(0,1fr); }
+  .topbar { grid-row: 1; padding: 8px 16px; min-height: 60px; }
+  .banner { grid-row: 2; margin: 0; padding: 7px 16px; max-height: 68px; overflow: auto; }
+  .layout { grid-row: 3; height: 100%; min-height: 0; overflow: hidden; padding: 10px 16px 12px; gap: 10px 18px; grid-template-columns: minmax(650px, .94fr) minmax(600px, 1fr); grid-template-rows: minmax(0,1fr) 360px; }
+  .board-col { grid-column: 1; grid-row: 1; min-height: 0; display: grid; grid-template-columns: minmax(0,1fr) 182px; grid-template-rows: 1fr 1fr; gap: 12px; align-items: stretch; }
+  .board-wrap { grid-column: 1; grid-row: 1/3; height: 100%; min-height: 0; align-items: center; }
+  #board { height: 100%; width: auto; max-width: 100%; min-width: 0; max-height: 100%; }
+  .timeline, .viewbar { min-width: 0; width: 100%; flex-wrap: wrap; }
+  .timeline { grid-column: 2; grid-row: 1; align-self: end; justify-content: center; gap: 6px; }
+  .timeline input { flex-basis: 100%; width: 100%; min-width: 0; order: 1; }
+  .timeline button { padding: 7px 9px; }
+  .viewbar { grid-column: 2; grid-row: 2; align-self: start; display: flex; flex-direction: column; align-items: stretch; gap: 10px; }
+  .viewbar .spacer { display: none; }
+  #viewing { font-size: 14px; line-height: 1.5; text-align: center; }
+  .side { grid-column: 2; grid-row: 1; min-height: 0; display: grid; grid-template-columns: 235px minmax(0,1fr); grid-template-rows: auto minmax(0,1fr); gap: 10px; }
+  .side > section[aria-label=Scoreboard] { grid-column: 1; grid-row: 1/3; overflow: auto; min-height: 0; }
+  .score { gap: 7px; }
+  .seat { padding: 10px 9px; gap: 8px; }
+  .seat .who { font-size: 12px; line-height: 1.45; }
+  .seat .name { font-size: 15px; }
+  .seat .pts { font-size: 23px; }
+  .tabs { grid-column: 2; grid-row: 1; gap: 4px; align-items: end; }
+  .tabs button { padding: 7px 9px; font-size: 13px; }
+  .tab { grid-column: 2; grid-row: 2; min-height: 0; overflow: auto; padding: 9px; margin-top: -10px; }
+  .list { min-height: 0; max-height: none; overflow: visible; font-size: 13px; }
+  .movetable { font-size: 13px; }
+  .movetable th { font-size: 13px; }
+  .movetable td { padding: 5px; }
+  .experts { grid-column: 1/-1; grid-row: 2; min-height: 0; margin-top: 0; display: grid; grid-template-rows: 29px 32px minmax(0,1fr); gap: 4px; }
+  .experts-head { flex-wrap: nowrap; gap: 14px; min-height: 0; }
+  .experts h2 { font-size: 15px; margin: 0; white-space: nowrap; }
+  .experts-head label { font-size: 13px; white-space: nowrap; }
+  #xnodes { padding: 4px 8px; }
+  #expertsnote { font-size: 13px; margin: 0; line-height: 1.5; max-height: 32px; overflow: auto; }
+  #clearfocus { padding: 2px 6px; font-size: 12px; }
+  .xgrid { min-height: 0; grid-template-columns: repeat(4,minmax(0,1fr)); grid-template-rows: minmax(0,1fr); gap: 10px; }
+  .xwin { min-height: 0; padding: 8px; display: grid; grid-template-columns: minmax(0, .95fr) minmax(0, 1.05fr); grid-template-rows: 27px 19px minmax(0,1fr) 40px; gap: 4px 8px; overflow: hidden; }
+  .xheading { grid-column: 1/-1; grid-row: 1; }
+  .xheading h3 { font-size: 13px; line-height: 1.25; }
+  .xwin .meta { grid-column: 1/-1; grid-row: 2; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .xboard { grid-column: 1; grid-row: 3; width: 100%; height: 100%; min-height: 0; max-height: 100%; object-fit: contain; }
+  .xwin .verdict { grid-column: 2; grid-row: 3; align-self: start; max-height: 48px; overflow: auto; font-size: 12px; line-height: 16px; }
+  .xmenu { grid-column: 2; grid-row: 3; margin-top: 50px; min-height: 0; max-height: none; overflow: auto; }
+  .xrow { grid-template-columns: 18px minmax(58px,1fr) 45px; gap: 4px; padding: 5px 4px; font-size: 13px; }
+  .xrow .ln { display: none; }
+  .xrow .mv { white-space: normal; }
+  .badge { font-size: 9px; padding: 0 4px; margin-left: 2px; }
+  .xsteps { grid-column: 1; grid-row: 4; justify-content: center; gap: 4px; font-size: 12px; }
+  .xsteps button { padding: 3px 6px; font-size: 12px; }
+  .xsteps [data-a=label] { flex-basis: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; max-width: 100%; text-align: center; }
+  .xtrace { grid-column: 2; grid-row: 4; align-self: center; min-width: 0; }
+  .xtrace button { font-size: 12px; padding: 5px 9px; }
+  .xtrace .small { display: block; max-height: 26px; overflow: auto; font-size: 11px; }
+  .flagbox, .promo { position: fixed; z-index: 65; top: 20vh; left: 50%; transform: translateX(-50%); width: min(620px,80vw); min-width: 0; box-shadow: 0 0 0 100vmax #040a12bb; border: 1px solid #5e839e; }
+}

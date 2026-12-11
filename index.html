@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>4PChess · Hornet, a free four-player chess engine</title>
+<meta name="description" content="Play Hornet, a free, experimental engine for four-player free-for-all chess, in your browser; play two-player chess variants against Fairy-Stockfish; or download the beta.">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'">
+<link rel="stylesheet" href="style.css">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<script src="script.js"></script>
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+
+<header class="page-header">
+  <div class="header-inner">
+    <img src="favicon.svg" alt="" width="36" height="36" class="logo">
+    <div class="header-text">
+      <h1>Hornet</h1>
+      <p class="tagline">A free four-player free-for-all chess engine · 4pchess.net</p>
+    </div>
+    <button type="button" id="theme-toggle" class="button theme-toggle">Dark mode</button>
+  </div>
+</header>
+
+<main id="main" class="page">
+
+  <section class="card" id="play">
+    <h2>Play</h2>
+    <p class="play-links"><a class="button-link" href="play/">Play Hornet in your browser</a>
+    <a class="button-link" href="variants/">Play chess variants against Fairy-Stockfish</a></p>
+    <ul>
+      <li><strong>Hornet</strong> is four-player free-for-all chess: you and three engines on one
+      cross-shaped board. It runs entirely in your browser; nothing is installed and nothing is sent
+      anywhere. The first search can take a few seconds while the engine loads.</li>
+      <li><strong>Variants</strong> is two-player chess and its variants (chess960, crazyhouse,
+      xiangqi, shogi and more) against Fairy-Stockfish. You can also review your games there.</li>
+    </ul>
+    <p>You can play around with the demo engine here on the website, download it through the
+    link to the GitHub page below, or wait for the proper engine.</p>
+    <p class="fine-print">No game review is offered for four-player chess at this time.</p>
+  </section>
+  <section class="card" id="download">
+    <h2>Download</h2>
+    <p>Hornet is <strong>free</strong> — free to download and free to use, with no account, no
+    ads and no tracking. The latest builds are on the Releases page:</p>
+    <p class="download-link"><a class="button-link" href="https://github.com/FreyjaNellora/Hornet-Beta/releases">Get Hornet Beta from GitHub Releases</a></p>
+    <p class="fine-print">Builds for Android, Windows and Linux. There is no Mac, iPhone or iPad
+    version yet. How to download, install and start it is in the
+    <a href="#instructions">instructions</a>.</p>
+  </section>
+
+  <section class="card" id="notices">
+    <h2>Notice board</h2>
+    <!-- ============================================================
+         NOTICE BOARD — EDIT HERE.
+         Add, edit or remove the notices below; newest first.
+         Keep each notice inside its own <li>, with the date in the
+         <time datetime="YYYY-MM-DD"> attribute and the text after it.
+         ============================================================ -->
+    <p class="launch-line"><strong>Official Launch: Stay Tuned!</strong></p>
+    <h3>Recent updates</h3>
+    <!-- One <li> per update, newest first, in this form:
+         Engine: (name) · Update: (number) · Date &amp; Time: (date and time). -->
+    <ol class="notice-list">
+      <li class="notice">
+        <span><strong>Engine:</strong> Hornet demo (Engine 1) ·
+        <strong>Update:</strong> 3.2 ·
+        <strong>Date &amp; Time:</strong> 8 December 2026</span>
+      </li>
+    </ol>
+  </section>
+
+  <section class="card" id="instructions">
+    <h2>Instructions</h2>
+    <div id="instructions-box" class="instructions-box" tabindex="0" role="region"
+         aria-label="Instructions; scroll inside this box">
+      <p class="fine-print">These instructions follow the Hornet Beta read-me. Where a version
+      may have moved on, see the release notes for the current version.</p>
+
+      <h3>Download and install</h3>
+      <p>Get the latest builds from the
+      <a href="https://github.com/FreyjaNellora/Hornet-Beta/releases">Releases page</a>.</p>
+      <ul>
+        <li><strong>Android</strong> (tablet or phone): download
+        <code>Hornet-beta3-android.apk</code> and open it. Needs Android 7.0 or newer and about
+        1&nbsp;MB of space. The app needs no permissions and never goes online. The engines run
+        on the device; no computer or internet connection is needed.</li>
+        <li><strong>Windows</strong> (64-bit): download
+        <code>Hornet-beta2-windows-x64.zip</code>. Needs Windows 10 or 11; nothing else to
+        install (Python is included).</li>
+        <li><strong>Linux</strong> (64-bit): download
+        <code>Hornet-beta2-linux-x64.tar.gz</code>. Needs Python 3.9 or newer.</li>
+      </ul>
+      <p>There is no Mac, iPhone or iPad version yet.</p>
+
+      <h3>Start it</h3>
+      <ul>
+        <li><strong>Android:</strong> open the downloaded file. Android asks you to allow
+        installs from that app (your browser or file manager) — allow it, press
+        <strong>Install</strong>, then open <strong>Hornet Beta</strong>. You play Red against
+        three engines; press <strong>Start</strong>. To update later, install the newer file
+        over it.</li>
+        <li><strong>Windows:</strong> unzip the folder anywhere and double-click
+        <code>Start Hornet.bat</code>. Windows may say "Windows protected your PC" because the
+        app is not signed: click <strong>More info</strong>, then <strong>Run anyway</strong>.
+        Your browser opens the Table. Keep the black window open while you play; close it, or
+        press <strong>Stop the table server</strong> on the page, to stop.</li>
+        <li><strong>Linux:</strong> extract the archive and run <code>./start-hornet.sh</code>
+        in the extracted folder. Your browser opens the Table. Press <kbd>Ctrl</kbd>+<kbd>C</kbd>
+        in the terminal to stop.</li>
+        <li><strong>Engine 2</strong> and <strong>Engine 3</strong> also need a
+        Linux from 2024 or later (glibc 2.39, as in Ubuntu 24.04, Debian 13 or Fedora 40) and at
+        least 4 processor threads. On older Linux, choose <strong>Engine 1</strong> for engine
+        seats; <code>start-hornet.sh</code> tells you when that applies.</li>
+      </ul>
+
+      <h3>How to play</h3>
+      <p>Open <strong>Seats &amp; settings</strong>. Set each colour to <strong>Human</strong>
+      or <strong>Engine</strong>, pick an engine for each engine seat, press <strong>Apply seat
+      settings</strong>, then <strong>Start</strong>. Take any seat and play — or set every seat
+      to an engine and sit back and watch.</p>
+      <p>The engines:</p>
+      <ul>
+        <li><strong>Engine 1:</strong> a single search engine, quick to answer (about half a
+        second a move on Android). The default.</li>
+        <li><strong>Engine 2:</strong> a team of specialist engines choosing a move together.
+        Slower (about 15 seconds a move on Android).</li>
+        <li><strong>Engine 3:</strong> a teaching panel, with experts drawn at random for each
+        seat every game (about 10 seconds a move on Android). Its seats start with a new game, so
+        press <strong>New game</strong> after choosing it.</li>
+        <li><strong>Engine 4</strong> (Android): Engine 1 without its promotion fix, to
+        compare.</li>
+        <li><strong>Engine 5</strong> (Android): takes the best capture at once; an easy
+        opponent.</li>
+      </ul>
+      <p class="fine-print">The in-browser demo uses these numbers. The downloadable apps' own menus
+      still show their earlier labels; a later version will use these numbers.</p>
+      <p>Rules and scoring follow chess.com's four-player free-for-all.</p>
+
+      <h3>See what the engines are thinking</h3>
+      <p>Below the board, the <strong>Expert windows</strong> and the <strong>Engine Atlas
+      panels</strong> show how the engines see each move: candidate moves, the lines they
+      expect, and how their choices come together. They are off in games with an Engine 3 seat,
+      because Engine 3 keeps its own record of each move.</p>
+
+      <h3>Known issues</h3>
+      <ul>
+        <li>On Android, the Engine Atlas panels are not in the app, and the Expert windows mark
+        their lines as "unverified". The <strong>AI agent</strong> seat option needs a computer.
+        <strong>Seats &amp; settings → Engine self-test</strong> checks the engines on your
+        device.</li>
+        <li>Windows warns the first time because the app is not signed (see above).</li>
+        <li>Engine 2 and Engine 3 take seconds per move, longer on older
+        computers.</li>
+        <li>The Expert windows and Engine Atlas panels are off in games with an Engine 3
+        seat.</li>
+      </ul>
+
+      <h3>Report what you find</h3>
+      <p>This is a beta, so expect rough edges. Use the
+      <a href="#feedback">feedback</a> links below, or open an
+      <a href="https://github.com/FreyjaNellora/Hornet-Beta/issues">issue</a> for crashes,
+      illegal or impossible moves, rule or scoring mistakes, and moves that make no sense. Press
+      <strong>Copy report</strong> on the page and paste it into the issue;
+      <strong>Flag this position</strong> saves the position to the <code>flags</code> folder,
+      which you can attach. Say which computer you used and what you expected to happen.</p>
+    </div>
+  </section>
+
+  <section class="card" id="bio">
+    <h2>About the project</h2>
+    <p>Hornet is an independent project building engines for four-player free-for-all chess:
+    four players on one cross-shaped board, with rules and scoring following chess.com's
+    free-for-all.</p>
+    <p>The current engines:</p>
+    <ul>
+      <li><strong>Engine 1</strong> — a single fast search engine.</li>
+      <li><strong>Engine 2</strong> — a team of specialist search experts whose moves
+      are combined.</li>
+      <li><strong>Engine 3</strong> — a panel used to produce teaching games.</li>
+    </ul>
+    <p>A learning engine is in training. It will be offered once it has been tested and
+    approved.</p>
+    <p><strong>What to expect:</strong> Hornet is experimental and can make mistakes. It is free
+    and unlimited. There is no account, no ads and no tracking, and your games stay on your own
+    device.</p>
+    <p><strong>The goals:</strong> a strong four-player engine whose decisions can be
+    understood; learning how four-player play really works; and keeping players' data on their
+    own devices.</p>
+  </section>
+
+  <section class="card" id="terms">
+    <h2>Terms of use</h2>
+    <p>Hornet is released under the <strong>Hornet Noncommercial License 1.0</strong>. This is a
+    short summary in plain language; the licence text governs.</p>
+    <ul>
+      <li><strong>Personal use:</strong> Hornet is free for personal use — private
+      entertainment, personal study, hobby and amateur projects — and for use by noncommercial
+      organisations such as charities, schools, public research bodies, public safety and health
+      organisations, environmental organisations and government institutions.</li>
+      <li><strong>Research:</strong> research use is allowed on one condition: you must share
+      the complete, unredacted research record. You may share it publicly or, if you do not
+      publish it, privately with the author. The record must include everything the research
+      produced — findings, methods, notes, code, configurations, data, logs, and failed or
+      negative experiments — with enough explanation for someone else to understand and
+      reproduce the work; a paper or summary alone is not enough. Share no later than the first
+      time you publish or share any result, with updates at least once every 12 months while the
+      research continues, and the final record within 90 days after the research ends.
+      Benchmarks, evaluations, analyses, comparisons, and training other software or models on
+      Hornet's games or other output all count as research; playing games for enjoyment does
+      not.</li>
+      <li><strong>Corporate or commercial use:</strong> corporate or commercial use is not
+      covered by this licence.</li>
+    </ul>
+    <p class="fine-print">The software comes as is, without warranty.
+    <a href="https://github.com/FreyjaNellora/Hornet-Beta/blob/main/LICENSE">The full licence
+    text</a> is on GitHub, next to the read-me. The Variants page uses Fairy-Stockfish and other
+    GPL-3.0 software; its notice and source links are on that page.</p>
+  </section>
+
+  <section class="card" id="feedback">
+    <h2>Feedback</h2>
+    <p>Tell us what you think. Feedback goes through the project's GitHub page.</p>
+    <ul class="feedback-links">
+      <li><a href="https://github.com/FreyjaNellora/Hornet-Beta/issues/new/choose">Report a
+      bug</a> — a crash, an illegal or impossible move, a rule or scoring mistake, or a move that
+      makes no sense.</li>
+      <li><a href="https://github.com/FreyjaNellora/Hornet-Beta/issues/new/choose">Make a
+      suggestion</a> — something you would like Hornet to do.</li>
+      <li><a href="https://github.com/FreyjaNellora/Hornet-Beta/issues/new/choose">General
+      feedback or a review</a> — what you liked, what you did not, how it played.</li>
+    </ul>
+    <p class="fine-print">Everything posted on GitHub is public. Do not include your name,
+    email or anything else personal.</p>
+  </section>
+
+  <section class="card consent-box" id="choices">
+    <h2>Your games and your choices</h2>
+    <p>Your games are stored only on your own device. The two choices below are both off until
+    you turn them on, and you can switch either one, either way, at any time — with immediate
+    effect. They are kept only in this browser, on this device.</p>
+    <div class="choices">
+      <div class="choice">
+        <label class="switch-row" for="choice-record">
+          <input type="checkbox" role="switch" id="choice-record" class="switch-input">
+          <span class="switch-track" aria-hidden="true"><span class="switch-knob"></span></span>
+          <span class="switch-label">A. Count my results in the engine's win/loss record.</span>
+        </label>
+      </div>
+      <div class="choice">
+        <label class="switch-row" for="choice-training">
+          <input type="checkbox" role="switch" id="choice-training" class="switch-input"
+                 aria-describedby="choice-training-sub">
+          <span class="switch-track" aria-hidden="true"><span class="switch-knob"></span></span>
+          <span class="switch-label">B. Offer my games to help train the engine.</span>
+        </label>
+        <p class="choice-sub" id="choice-training-sub">If this is on, complete games with a
+        human seat are selected automatically — preferring games the engine lost, drew or nearly
+        lost, and dropping duplicates — and each selected game carries only its moves, result
+        and engine version: never a name, account or IP address.</p>
+      </div>
+    </div>
+    <p class="fine-print">Nothing is sent anywhere: this page has no server, and these choices
+    will apply where games are played.</p>
+    <div class="consent-actions">
+      <button type="button" id="delete-stored" class="button">Delete everything this page
+      stored on my device</button>
+      <!-- Sending stays disabled until a launch and a privacy review are approved. -->
+      <button type="button" id="send-stub" class="button" disabled>Send my games to help train
+      the engine</button>
+    </div>
+    <p class="fine-print">Sending is not available yet — nothing is sent anywhere by this
+    page.</p>
+    <p id="page-status" role="status" class="fine-print page-status"></p>
+  </section>
+
+</main>
+
+<footer class="page-footer">
+  <p>4pchess.net · Hornet — free and unlimited. No account, no ads, no tracking. Games stay on your
+  device.</p>
+</footer>
+
+</body>
+</html>

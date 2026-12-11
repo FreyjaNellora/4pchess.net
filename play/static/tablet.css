@@ -1,0 +1,43 @@
+/* Hornet2 "Current" tablet copy: additive rules for touch screens.
+   Linked after review-layout.css. Nothing here changes what the page shows or where; it only makes the page's own
+   controls large enough for a finger and keeps the page inside the screen. See web/README.md. */
+
+/* Quick repeated taps (the step arrows, the board) must not zoom the page; pinch zoom and scrolling stay. */
+html { touch-action: manipulation; }
+
+/* index.html asks for viewport-fit=cover: keep the page clear of the rounded corners and the home bar. */
+body { padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); }
+
+/* A long press or a double tap on a board should not select the piece symbols as text. */
+#board, .xboard { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+
+/* The one line tablet-backend.js adds under the title once the offline copy is in place. */
+#tablet-offline { display: block; margin-top: 2px; letter-spacing: 0.04em; color: var(--muted); }
+
+/* Seats & settings: a touch browser makes a menu as wide as the name it shows, and the development line's name is
+   long, so the seat rows grew wider than their panel and the whole page scrolled sideways. The rows now keep to the
+   panel; a name that does not fit is cut short in the closed menu and shown in full when the menu is opened. */
+.seatcfg { grid-template-columns: 70px minmax(0, 1fr); }
+.seatcfg select, .seatcfg input, .settings select { min-width: 0; max-width: 100%; }
+
+/* "Enlarge" on a short screen: the enlarged window is a column that is at most 88% of the screen high, and its
+   parts gave way by squashing the board (to about 110 px at 730 px of height). Nothing is squashed now; the window
+   scrolls inside itself when its parts need more room than the screen has. */
+.xwin.is-expanded > * { flex-shrink: 0; }
+
+/* The one link tablet-backend.js adds to the engine line of the Seats & settings tab, large enough to tap. */
+#tablet-selftest { display: inline-block; padding: 14px 6px; color: var(--accent); font-size: 13px; }
+
+/* Finger-sized controls. The page's own are 16 to 36 px high. The wide desktop arrangement of review-layout.css
+   (1500 px and wider, 780 px and taller) packs its rows to the pixel and is left exactly as it is. */
+@media (max-width: 1499.98px), (max-height: 779.98px) {
+  button, select { min-height: 44px; }
+  .timeline button, .xsteps button { min-width: 44px; }
+  .timeline input[type=range] { min-height: 44px; }
+  .movetable td { padding-top: 12px; padding-bottom: 12px; }
+  .expert-help summary { padding: 13px 6px; }
+  /* A text field under 16 px makes iOS zoom the page when it is tapped. */
+  textarea, input[type=text], input[type=number], select { font-size: 16px; }
+}
+/* Public beta 3: the PC Table's "Stop the table server" button has no server to stop here. */
+#quit { display: none !important; }
