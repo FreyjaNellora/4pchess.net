@@ -24,12 +24,18 @@ code { background: #0e1a2b; padding: 1px 5px; border-radius: 4px; }
 .topbar { display: flex; align-items: center; gap: 16px; padding: 10px 18px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
 .brand small { letter-spacing: 0.18em; color: var(--accent); font-size: 10px; }
 .brand h1 { font-size: 20px; margin: 2px 0 0; }
-.state { flex: 1; min-width: 220px; font-size: 14px; color: var(--muted); }
+.state { flex: 1; min-width: 220px; font-size: 14px; color: var(--muted); line-height: 1.3; min-height: 2.6em; display: flex; align-items: center; }
+/* Two lines are kept for the status line whatever it says, so the board below it does not jump on narrow screens
+   each time "X is choosing a move" (two lines on a phone) and "your turn" (one line) swap. */
 .state b { color: var(--text); }
 .controls { display: flex; gap: 8px; flex-wrap: wrap; }
 .banner { margin: 10px 18px 0; padding: 10px 14px; border-left: 3px solid var(--bad); background: #2a1520; color: #ffd0d5; font-size: 14px; }
 .banner.notice { border-color: var(--accent); background: var(--panel2); color: var(--text); }
 .banner.warn { border-color: var(--warn); background: #2b2416; color: #ffe0aa; }
+/* Notices and warnings come and go with the game (a new game's notice clears on the first move), so they float in a
+   corner instead of pushing the board down and back up. A tap puts one away. Errors that stop the game stay in place. */
+.banner.notice, .banner.warn { position: fixed; right: 16px; bottom: 16px; margin: 0; max-width: min(420px, calc(100vw - 32px));
+  z-index: 50; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45); cursor: pointer; }
 
 .layout { display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 18px; padding: 14px 18px 24px; }
 .board-col { min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 10px; }
@@ -49,6 +55,9 @@ code { background: #0e1a2b; padding: 1px 5px; border-radius: 4px; }
 .viewbar { font-size: 13px; color: var(--muted); flex-wrap: wrap; }
 .viewbar .spacer { flex: 1; }
 #viewing.past { color: var(--warn); }
+/* The bar wraps by #viewing's fixed basis, not by its text, so "after Red's move 1" and "after Yellow's move 12" give the
+   same rows and nothing under the board moves when the next player's name is longer. */
+#viewing { flex: 1 1 16em; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #board .arrow, .xboard .arrow { fill: none; stroke-width: 0.13; stroke-linecap: round; opacity: 0.85; }
 .arrow.draw { stroke-dasharray: 20; stroke-dashoffset: 20; animation: draw 0.7s ease-out forwards; }
 .arrownum { font-size: 0.36px; font-weight: 700; paint-order: stroke; stroke: #0b1321; stroke-width: 0.08px; }
@@ -95,7 +104,12 @@ code { background: #0e1a2b; padding: 1px 5px; border-radius: 4px; }
 .seat.tomove { border-color: var(--accent); }
 .seat .swatch { width: 10px; height: 34px; border-radius: 3px; }
 .seat .name { font-weight: 600; font-size: 14px; }
-.seat .who { font-size: 12px; color: var(--muted); }
+.seat > div:nth-child(2) { min-width: 0; }
+.seat .who { font-size: 12px; color: var(--muted); line-height: 1.45; }
+/* The seat's setting and its state ("to move", "thinking") sit on two fixed one-line rows, so a scoreboard row keeps
+   its height when a seat starts or stops thinking. */
+.seat .who .lbl, .seat .who .st { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.seat .who .st { height: 1.45em; }
 .seat .pts { font-size: 24px; font-variant-numeric: tabular-nums; text-align: right; }
 .seat .delta { font-size: 11px; color: var(--accent); text-align: right; min-height: 14px; }
 .seat.out { opacity: 0.55; }

@@ -779,6 +779,12 @@
       return this.seats[seat].controller;
     }
 
+    // What restarts a paused game: the human's own move when a human seat is to move, otherwise Start or Resume.
+    _play_on_hint() {
+      if (this._waiting_for() === 'human') return 'Make your move; the engines answer it.';
+      return this.plies.length ? 'Press Resume.' : 'Press Start.';
+    }
+
     _live_count() {
       const st = this.status;
       return [0, 1, 2, 3].filter(i => !st.dead[i] && !st.dkw[i]).length;
@@ -869,7 +875,7 @@
       this.thinking = null;
       this.paused = true;
       this.phase = 'ready';
-      this.notice = 'New game. Seats keep your settings. Press Start.';
+      this.notice = 'New game. Seats keep your settings. ' + this._play_on_hint();
       this._bump(true);
     }
 
@@ -942,6 +948,9 @@
       if (canon === null) return this._reject('The engine refused ' + token + ': ' + lines.join(' | '));
       this.tokens.push(canon);
       await this._sync_check(parseStatus(last(lines)));
+      // A human move means play on. A new game, a takeback and a reopened game come up paused, and without this the
+      // engine seats never answered the human's move until Start or Resume was pressed (fixed 11 Dec).
+      this.paused = false;
       this._record(SEATS[seat], canon, 'human', null, before);
     }
 
@@ -957,8 +966,8 @@
       this.error = null;
       this.rejection = null;
       this.paused = true;
-      this.notice = 'Went back to move ' + ply + '. Press Start to continue.';
       await this._sync_check(parseStatus(status_line));
+      this.notice = 'Went back to move ' + ply + '. ' + this._play_on_hint();
       this.phase = 'ready';
       this._bump(true);
     }
@@ -1403,7 +1412,7 @@
         this.error = null;
         this.rejection = null;
         // A saved game without moves is a new game: keep the new-game line, and its settings.
-        if (tokens.length || reset) this.notice = (tokens.length ? 'Saved game loaded. All ' + tokens.length + ' earlier moves preserved.' : 'New game. Press Start.') + reset;
+        if (tokens.length || reset) this.notice = (tokens.length ? 'Saved game loaded. All ' + tokens.length + ' earlier moves preserved. ' : 'New game. ') + this._play_on_hint() + reset;
         this._bump(true);
         return;
       } catch (e) {

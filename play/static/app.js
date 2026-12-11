@@ -260,10 +260,10 @@ function renderScore() {
     const toMove = st.side === seat && st.state === 'ongoing';
     row.className = 'seat' + (toMove ? ' tomove' : '') + (out ? ' out' : '');
     let status = st.dead[i] ? 'eliminated' : st.dkw[i] ? 'resigned, king walks' : toMove ? 'to move' : '';
-    if (snap.thinking && snap.thinking.seat === seat) status = `<span class="thinking">thinking (${esc(snap.thinking.label)})</span>`;
+    if (snap.thinking && snap.thinking.seat === seat) status = '<span class="thinking">thinking…</span>';
     const d = last ? last.delta[i] : 0;
     row.innerHTML = `<div class="swatch" style="background:${COLOR[seat.toLowerCase()]}"></div>
-      <div><div class="name">${NAME[seat]}</div><div class="who">${esc(seatLabel(i))}${status ? ' · ' + status : ''}</div></div>
+      <div><div class="name">${NAME[seat]}</div><div class="who"><span class="lbl" title="${esc(seatLabel(i))}">${esc(seatLabel(i))}</span><span class="st">${status}</span></div></div>
       <div><div class="pts">${st.points[i]}</div><div class="delta">${d ? (d > 0 ? '+' : '') + d + ' last move' : ''}</div></div>`;
     box.appendChild(row);
   });
@@ -590,9 +590,10 @@ function renderSeatsVisibility(d, s) {
   d.querySelector('.agentrow').style.display = s.controller === 'agent' ? '' : 'none';
 }
 
+let bannerDismissed = null;   // a floating notice or warning that was tapped away stays away until its text changes
 function showBanner(text, kind) {
   const b = $('banner');
-  b.hidden = !text;
+  b.hidden = !text || ((kind === 'notice' || kind === 'warn') && text === bannerDismissed);
   b.textContent = text || '';
   b.className = 'banner' + (kind ? ' ' + kind : '');
 }
@@ -607,7 +608,7 @@ function renderState() {
   else if (snap.waiting_for === 'human') text = `<b>${NAME[st.side]}</b> to move: your turn${humanTurn() ? '' : ' (return to the live game to move)'}`;
   else if (snap.paused) text = `<b>Paused.</b> ${NAME[st.side]} is next.`;
   else text = `${NAME[st.side]} to move`;
-  $('state').innerHTML = text;
+  $('state').innerHTML = '<span>' + text + '</span>';   // one flex item, so the text wraps and centres in its two lines
   const runBtn = $('run');
   runBtn.disabled = over || !!snap.error;
   runBtn.textContent = snap.paused ? (snap.plies.length ? 'Resume' : 'Start') : 'Pause';
@@ -629,6 +630,7 @@ function renderTimeline() {
   const nums = seatMoveNumbers();
   const label = shown ? `${NAME[snap.plies[shown - 1].mover]}'s move ${nums[shown - 1]}` : 'the start';
   v.textContent = viewPly === null ? `Live game · after ${label}` : `Viewing after ${label} · the live game is unchanged`;
+  v.title = v.textContent;
   v.className = viewPly === null ? '' : 'past';
   const canRewind = viewPly !== null && viewPly < n && !snap.thinking && (snap.paused || snap.waiting_for === 'human' || snap.waiting_for === null);
   $('takeback').disabled = !canRewind;
@@ -648,6 +650,10 @@ function render() {
 }
 
 // ---- controls ----
+$('banner').onclick = () => {
+  const b = $('banner');
+  if (b.classList.contains('notice') || b.classList.contains('warn')) { bannerDismissed = b.textContent; b.hidden = true; }
+};
 $('run').onclick = () => post(snap.paused ? '/api/resume' : '/api/pause');
 $('step').onclick = () => post('/api/step');
 $('newgame').onclick = () => {
