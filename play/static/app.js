@@ -328,7 +328,9 @@ function renderPoints() {
     });
     const row = document.createElement('div');
     row.className = 'prow';
-    row.innerHTML = `<b>${p.n}.</b> ${NAME[p.mover]} ${esc(p.token === '—' ? '' : p.token)}: ${parts.join(', ')}${p.notes.length ? ' · ' + esc(p.notes.join('; ')) : ''}
+    // A retired seat has no move to show: say why it is out instead of leaving "Red :" with nothing after it.
+    const what = p.token === '—' ? '(out: no legal move)' : esc(p.token);
+    row.innerHTML = `<b>${p.n}.</b> ${NAME[p.mover]} ${what}: ${parts.join(', ')}${p.notes.length ? ' · ' + esc(p.notes.join('; ')) : ''}
       <span class="small">totals ${p.points.join(' / ')}</span>`;
     box.appendChild(row);
   }
