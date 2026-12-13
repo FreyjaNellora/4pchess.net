@@ -23,9 +23,9 @@
 <link rel="icon" href="../favicon-192.png" type="image/png" sizes="192x192">
 <link rel="icon" href="../favicon.svg" type="image/svg+xml">
 <meta name="theme-color" content="#0b1321">
-<link rel="stylesheet" href="static/app.css">
-<link rel="stylesheet" href="static/review-layout.css">
-<link rel="stylesheet" href="static/tablet.css">
+<link rel="stylesheet" href="static/app.css?v=20261213">
+<link rel="stylesheet" href="static/review-layout.css?v=20261213">
+<link rel="stylesheet" href="static/tablet.css?v=20261213">
 </head>
 <body>
 <header class="topbar">
@@ -90,6 +90,7 @@
       </div>
       <p class="hint">Seat changes apply from the next move and a new game keeps them.</p>
       <p class="hint">Pause stops anyone from <em>starting</em> a move. A move already being chosen finishes and is played, because the engine commits a move as soon as it picks it; cancelling it would leave the page and the engine disagreeing.</p>
+      <p class="small">Chess pieces: <a href="https://en.wikipedia.org/wiki/User:Cburnett" style="color:inherit">Colin M.L. Burnett</a>, <a href="https://creativecommons.org/licenses/by-sa/3.0/" style="color:inherit">CC BY-SA 3.0</a>, recoloured for four players.</p>
       <p class="small" id="binaries"></p>
       <button id="quit" class="danger">Stop the table server</button>
     </section>
@@ -98,7 +99,8 @@
 <script>window.TABLE_TOKEN = "tablet";</script>
 <script src="static/build-info.js"></script>
 <script src="static/tablet-backend.js"></script>
-<script src="static/app.js"></script>
+<script src="static/pieces.js?v=20261213"></script>
+<script src="static/app.js?v=20261213"></script>
 <script src="static/review-layout.js"></script>
 </body>
 </html>

@@ -39,10 +39,14 @@ code { background: #0e1a2b; padding: 1px 5px; border-radius: 4px; }
 .banner.notice, .banner.warn { position: fixed; right: 16px; bottom: 16px; margin: 0; max-width: min(420px, calc(100vw - 32px));
   z-index: 50; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45); cursor: pointer; }
 
-.layout { display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 18px; padding: 14px 18px 24px; }
+/* Two views. This one, a single column, is for phones and tablets, upright or sideways, and for narrow windows: the board
+   as large as the screen lets it be seen whole, then the replay bar, the scores and the window. The PC view is in
+   review-layout.css and needs a mouse as well as a wide window, so a tablet held sideways keeps this one. */
+.layout { --board: min(100%, max(280px, calc(100vh - 120px))); display: grid; grid-template-columns: minmax(0, 900px); justify-content: center; gap: 18px; padding: 14px 18px 24px; }
+@supports (height: 100svh) { .layout { --board: min(100%, max(280px, calc(100svh - 120px))); } }
 .board-col { min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 10px; }
 .board-wrap { width: 100%; display: flex; justify-content: center; }
-#board { width: min(100%, calc(100vh - 210px)); min-width: 280px; aspect-ratio: 1; display: block; background: #0f1b2c; border-radius: 10px; }
+#board { width: var(--board); min-width: 280px; aspect-ratio: 1; display: block; background: #0f1b2c; border-radius: 10px; }
 #board .sq.light { fill: var(--light); }
 #board .sq.dark { fill: var(--dark); }
 #board .hl-last { fill: var(--lastmove); }
@@ -52,7 +56,7 @@ code { background: #0e1a2b; padding: 1px 5px; border-radius: 4px; }
 #board .coord { fill: var(--muted); font-size: 0.32px; }
 #board .piece text { font-size: 0.66px; pointer-events: none; }
 #board .clickable { cursor: pointer; }
-.timeline, .viewbar { display: flex; align-items: center; gap: 8px; width: min(100%, calc(100vh - 210px)); min-width: 280px; }
+.timeline, .viewbar { display: flex; align-items: center; gap: 8px; width: var(--board); min-width: 280px; }
 .timeline input { flex: 1; }
 .viewbar { font-size: 13px; color: var(--muted); flex-wrap: wrap; }
 .viewbar .spacer { flex: 1; }
@@ -97,7 +101,7 @@ code { background: #0e1a2b; padding: 1px 5px; border-radius: 4px; }
 .badge { display: inline-block; font-size: 10px; padding: 0 5px; border-radius: 8px; margin-left: 4px; font-weight: 600; }
 .badge.pick { background: #1d5a55; color: #d8fff8; }
 .badge.played { background: #5a4a1d; color: #fff3d0; }
-.promo, .flagbox { width: min(100%, calc(100vh - 210px)); min-width: 280px; background: var(--panel2); border-radius: 8px; padding: 10px 12px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 13px; }
+.promo, .flagbox { width: var(--board); min-width: 280px; background: var(--panel2); border-radius: 8px; padding: 10px 12px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 13px; }
 .flagbox { flex-direction: column; align-items: stretch; }
 
 .side { min-width: 0; display: flex; flex-direction: column; gap: 12px; }
@@ -120,7 +124,7 @@ code { background: #0e1a2b; padding: 1px 5px; border-radius: 4px; }
 .tabs button { border-radius: 7px 7px 0 0; border-bottom: none; }
 .tabs button[aria-selected=true] { background: var(--panel); border-color: var(--accent); }
 .tab { background: var(--panel); border-radius: 0 8px 8px 8px; padding: 10px 12px; margin-top: -12px; }
-.list { max-height: calc(100vh - 430px); min-height: 160px; overflow: auto; font-size: 13px; }
+.list { max-height: 50vh; min-height: 160px; overflow: auto; font-size: 13px; }
 .row { display: grid; grid-template-columns: 34px 12px 1fr auto; gap: 8px; align-items: center; padding: 4px 6px; border-radius: 5px; cursor: pointer; }
 .row:hover { background: #1a2c44; }
 .row.viewed { background: #224460; }
@@ -139,11 +143,8 @@ details summary { cursor: pointer; color: var(--muted); }
 .settings { display: grid; gap: 8px; margin: 12px 0; font-size: 13px; }
 #seatform .apply { margin-top: 10px; }
 
-@media (max-width: 1000px) {
-  .layout { grid-template-columns: 1fr; }
-  #board, .timeline, .viewbar, .promo, .flagbox, .predictbar { width: 100%; }
-  .list { max-height: 50vh; }
-}
+/* A phone held sideways: the board takes the whole height; the page scrolls to the rest. */
+@media (max-height: 500px) { .layout { --board: min(100%, calc(100vh - 24px)); } }
 @media (max-width: 520px) {
   .topbar, .layout { padding-left: 12px; padding-right: 12px; }
   .banner { margin-left: 12px; margin-right: 12px; }

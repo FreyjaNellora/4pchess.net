@@ -122,8 +122,12 @@ function paintBoard(svg, fen4x, status, last, selectedSq) {
     const [x, y] = toXY(f, r), owner = code[0], type = code.slice(1).replace(/^~/, '');
     const seatDead = SEATS.includes(owner.toUpperCase()) && dead[SEATS.indexOf(owner.toUpperCase())];
     const g = el('g', { class: 'piece' }, svg);
-    el('circle', { cx: x + 0.5, cy: y + 0.5, r: 0.4, fill: seatDead ? 'var(--grey)' : (COLOR[owner] || 'var(--grey)'), stroke: '#0b1321', 'stroke-width': 0.05 }, g);
-    el('text', { x: x + 0.5, y: y + 0.72, 'text-anchor': 'middle', fill: '#0b1321' }, g, GLYPH[type[0]] || '?');
+    if (window.HORNET_PIECES && window.HORNET_PIECES.has(type[0])) {      // pieces.js: the drawn set, in the seat's colour
+      el('use', { href: `#pc-${seatDead || !COLOR[owner] ? 'x' : owner}${type[0]}`, x: x + 0.01, y: y + 0.01, width: 0.98, height: 0.98 }, g);
+    } else {
+      el('circle', { cx: x + 0.5, cy: y + 0.5, r: 0.4, fill: seatDead ? 'var(--grey)' : (COLOR[owner] || 'var(--grey)'), stroke: '#0b1321', 'stroke-width': 0.05 }, g);
+      el('text', { x: x + 0.5, y: y + 0.72, 'text-anchor': 'middle', fill: '#0b1321' }, g, GLYPH[type[0]] || '?');
+    }
     el('title', {}, g, `${NAME[owner.toUpperCase()] || owner} ${PIECE[type[0]] || type} on ${sqName(f, r)}`);
   }
   return board;

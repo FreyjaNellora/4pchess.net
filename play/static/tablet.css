@@ -28,9 +28,8 @@ body { padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) en
 /* The one link tablet-backend.js adds to the engine line of the Seats & settings tab, large enough to tap. */
 #tablet-selftest { display: inline-block; padding: 14px 6px; color: var(--accent); font-size: 13px; }
 
-/* Finger-sized controls. The page's own are 16 to 36 px high. The wide desktop arrangement of review-layout.css
-   (1500 px and wider, 780 px and taller) packs its rows to the pixel and is left exactly as it is. */
-@media (max-width: 1499.98px), (max-height: 779.98px) {
+/* Finger-sized controls for the phone and tablet view. The page's own are 16 to 36 px high, which suits the PC view. */
+@media (pointer: coarse), (max-width: 1000px) {
   button, select { min-height: 44px; }
   .timeline button, .xsteps button { min-width: 44px; }
   .timeline input[type=range] { min-height: 44px; }
