@@ -573,9 +573,10 @@ function renderSeats(force) {
   presets.className = 'apply';
   presets.innerHTML = `<button type="button" data-p="R">I play Red</button> <button type="button" data-p="watch">Engines only (watch)</button> <button type="button" data-p="all">Humans everywhere</button>
     <div style="margin-top:8px"><button type="button" class="primary" id="applyseats">Apply seat settings</button> <button type="button" id="resetseats">Discard changes</button></div>`;
-  presets.querySelectorAll('[data-p]').forEach(b => b.onclick = () => {
+  presets.querySelectorAll('[data-p]').forEach(b => b.onclick = async () => {
     seatDraft.forEach((s, i) => { s.controller = b.dataset.p === 'watch' ? 'engine' : b.dataset.p === 'all' ? 'human' : (i === 0 ? 'human' : 'engine'); });
     renderSeats(true);
+    await post('/api/seats', { seats: seatDraft });   // a preset is a whole choice, so it applies at once (24 Dec 2026: "Engines only" waited for Apply and the game never started)
   });
   form.appendChild(presets);
   $('applyseats').onclick = async () => { await post('/api/seats', { seats: seatDraft }); };
@@ -661,10 +662,14 @@ $('banner').onclick = () => {
   const b = $('banner');
   if (b.classList.contains('notice') || b.classList.contains('warn')) { bannerDismissed = b.textContent; b.hidden = true; }
 };
-$('run').onclick = () => post(snap.paused ? '/api/resume' : '/api/pause');
-$('step').onclick = () => post('/api/step');
-$('newgame').onclick = () => {
+// Seat edits not applied yet go in before the game moves on: Start, one step or a new game after choosing seats means "with these seats".
+const seatsPending = () => !!(seatDraft && snap && JSON.stringify(seatDraft) !== JSON.stringify(snap.seats));
+const applyPendingSeats = async () => { if (seatsPending()) await post('/api/seats', { seats: seatDraft }); };
+$('run').onclick = async () => { const resume = snap.paused; if (resume) await applyPendingSeats(); post(resume ? '/api/resume' : '/api/pause'); };
+$('step').onclick = async () => { await applyPendingSeats(); post('/api/step'); };
+$('newgame').onclick = async () => {
   if (snap.plies.length && !confirm('Start a new game? The current game ends; seat settings are kept.')) return;
+  await applyPendingSeats();
   post('/api/newgame');
 };
 $('report').onclick = async () => {
