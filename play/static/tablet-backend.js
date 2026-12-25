@@ -1,46 +1,24 @@
-/* Hornet "Current" in-browser backend.
-
-   A page-side port of the Table's Python server: table_base.py (Table, Proc, Handler, PRESETS) and
-   current_table.py (CurrentTable, the CURRENT5S preset, restore). The page files (app.js, review-layout.js)
-   are used unchanged; this script answers their /api/... requests locally.
-
-   The rules of the Python server are kept:
-   1. The referee engine owns the state. Every snapshot is built from its `status` and `fen4x` replies.
-   2. One command in flight per process; nothing is sent while a reply is outstanding.
-   3. One controller is the only writer. Page requests set the pause flag or queue an intent; the
-      controller applies intents only between moves.
-   4. Pause means "start no new move". A move already being chosen finishes and is played.
-   5. A human move must name the snapshot it was made on (`seq`) and be in the referee's legal list.
-   6. Seat engines are rebuilt from the full move list before every `go`, and the stateless helper replays
-      the same list after every ply; its fen4x and status must equal the referee's, or the game stops with
-      a visible desync message. A seat with no legal move is retired by the referee's own `go`; the move
-      list records that as the pseudo-token `retire`.
-   7. Seat settings belong to the user: a new game never resets them.
-
-   Used two ways. In a browser it installs itself (wraps window.fetch for paths starting with /api/).
-   Under Node, `require()` gives { createBackend, ... } so tests can inject the process layer, storage
-   and timers. Deliberate differences from the Python server are listed in web/README.md. */
 (function (root, factory) {
   'use strict';
-  var api = factory();
+  var records = typeof module === 'object' && module && module.exports && typeof require === 'function'
+    ? require('./engines.js') : (root && root.HORNET2_ENGINES);
+  if (!records) throw new Error('tablet-backend.js needs engines.js, loaded before it');
+  var api = factory(records);
   if (typeof module === 'object' && module && module.exports) module.exports = api;
   else if (root && root.document && root.fetch) api.installInBrowser(root);
-})(typeof self !== 'undefined' ? self : this, function () {
+})(typeof self !== 'undefined' ? self : this, function (ENG) {
   'use strict';
 
-  // ---------------------------------------------------------------- constants (table_base.py, current_table.py)
-  // Implemented experts the windows show. Each searches the same position on its own; none sees the others.
   const EXPERTS = [['directed', 'Directed'], ['directed-lq1a', 'Directed + in-check repair'], ['paranoid', 'Paranoid'],
                    ['paranoid-lookahead', 'Paranoid + capture look-ahead (experimental)']];
   const SEATS = 'RBYG';
   const NAMES = ['Red', 'Blue', 'Yellow', 'Green'];
   const DEVELOPMENT_BUILD = 'rosnap1-20261113';
-  const U64_MAX = '18446744073709551615';   // Python: 2**64 - 1
+  const U64_MAX = '18446744073709551615';
 
-  // Engine presets: launch flags plus protocol commands, each of which must answer `ok`.
-  const COMMON = ['rules rulebook', 'goal ffa', 'lens off', 'setoption review 0'];
-  const DIRECTED = COMMON.concat(['hybrid none', 'search directed', 'setoption tilt.beta 0.10', 'setoption gamma 0.98', 'setoption depth 12']);
-  const PARANOID = COMMON.concat(['hybrid none', 'search paranoid', 'setoption tilt.beta 0', 'setoption gamma 1', 'setoption depth 12']);
+  const COMMON = ENG.COMMON;
+  const DIRECTED = ENG.DIRECTED;
+  const PARANOID = ENG.PARANOID;
   const CURRENT_LABEL = 'Current development: adaptive targeting + reply review, ';
   const PRESETS = {
     D20: { label: 'Engine 4: Engine 1 without its promotion fix', flags: [], cmds: DIRECTED.concat(['setoption nodes 20000']) },
@@ -50,37 +28,25 @@
     P20: { label: 'Paranoid, 20k nodes', flags: [], cmds: PARANOID.concat(['setoption nodes 20000']) },
     P200: { label: 'Paranoid, 200k nodes', flags: [], cmds: PARANOID.concat(['setoption nodes 200000']) },
     GREEDY: { label: 'Engine 5: takes the best capture at once (easy)', flags: [], cmds: COMMON.concat(['search greedy']) },
-    // Equal-clock presets: no node cap, a whole-call time limit instead. Not deterministic: timing varies by run.
     D5S: { label: 'Directed, 5 s per move', flags: [], cmds: DIRECTED.concat(['setoption nodes ' + U64_MAX, 'setoption deadline_ms 5000']) },
     D5SL: { label: 'Directed, 5 s per move, in-check repair on', flags: ['--q-legal', 'on'],
             cmds: DIRECTED.concat(['setoption nodes ' + U64_MAX, 'setoption deadline_ms 5000']) },
     P5S: { label: 'Paranoid, 5 s per move', flags: [], cmds: PARANOID.concat(['setoption nodes ' + U64_MAX, 'setoption deadline_ms 5000']) },
     D30S: { label: 'Directed, 30 s per move (slow)', flags: [], cmds: DIRECTED.concat(['setoption nodes ' + U64_MAX, 'setoption deadline_ms 30000']) },
     P30S: { label: 'Paranoid, 30 s per move (slow)', flags: [], cmds: PARANOID.concat(['setoption nodes ' + U64_MAX, 'setoption deadline_ms 30000']) },
-    // current_table.py's development line (seat_ro_probe), plus the two longer clocks of the tablet copy.
     CURRENT5S: { label: CURRENT_LABEL + '5 s', flags: [], cmds: [], probe_ms: 5000 },
-    // Directed PF (public beta 3.2, 8 Dec 2026): the 29 Nov engine with the mate fixes and the promotion fix (r4: an enemy pawn run
-    // is guarded, blocked or taken two steps out and a new enemy queen is taken; r6c: a chosen move that ends the game with the
-    // mover first is kept). The promotion screen alone, no pawn-push bonus. The default opponent.
-    DPF: { label: 'Engine 1: single search, quick (the default)', flags: [], cmds: DIRECTED.concat(['setoption promo_screen a4', 'setoption nodes 20000']) },
+    DPF: ENG.ENGINES.DPF,
+    NEW: ENG.ENGINES.NEW,
     CURRENT15S: { label: CURRENT_LABEL + '15 s', flags: [], cmds: [], probe_ms: 15000 },
     CURRENT30S: { label: CURRENT_LABEL + '30 s', flags: [], cmds: [], probe_ms: 30000 },
-    // The two models of experts (public beta 3), each with the promotion fix on its final move: the four-expert team (one expert
-    // per family under the steering unifier, the Table's "Model of Experts", program 'team') and the teacher (a team of four drawn
-    // from all 81 experts for each game as the PC Table's teacher draws it, program 'teacher', 20,000 nodes per member).
     TEAMPF: { label: 'Engine 2: a team of specialist engines (slower, about 15 s a move)', flags: [], cmds: [], team: 'four', team_nodes: 40000 },
     TEACHERPF: { label: 'Engine 3: a teaching panel, four experts drawn each game (about 10 s a move)', flags: [], cmds: [], team: 'teacher', member_nodes: 20000 },
   };
-  // The engines the page offers (every preset above stays usable through the API and in saved games).
-  const MENU = ['DPF', 'TEAMPF', 'TEACHERPF', 'D20', 'GREEDY'];
-  // The teacher: its switches (the PC Table's TEACHER.json) and the 81 experts by family, the draw's pool.
+  const MENU = ENG.MENU.slice();
   const TEACHER_ENV = ['HORNET2_WARDRUM_RACE=1', 'HORNET2_WARDRUM_LEAD=1', 'HORNET2_EVAL_MEMO_BITS=17', 'HORNET2_HANDOFF=1', 'HORNET2_MATE_CREDIT=mover',
                        'HORNET2_DANGER_VETO=1', 'HORNET_SITE_GREYKING_PAYS=0'];
   const TEACHER_FAMILIES = {"Alliance":["alliance-detection","brutus-ledger","trust-interval","pincer-pact","bloc-free-rider","jackal","border-truce","human-shield","kingmakers-bargain","setter-spiker","anvil","check-relay","war-drum","spite-bequest","liquidation-pact","mad-standoff","shared-wall","cross-partners","anti-leader-vanguard-c15-v1","denial-pact-c16-v1","underdog-union-c17-v1","cartel-of-the-crowned-c18-v1","carve-up-c19-v1","equalizer-c20-v1","attack-dog-feed-c21-v1","tribute-c22-v1","escort-contract-c23-v1","lifeline-c24-v1","corpse-engineering","first-mover-pact","warden","wedge","bait-split","provocateur","sealed-kill","grudge-model","leash","two-headed-adversary","partner-audit"],"Directed":["directed","directed-clock","directed-fight","directed-gap","directed-clock-banked","directed-fight-win","directed-threat","directed-rank-defense","directed-forcing","directed-nearest","directed-kingmaker-guard","directed-spoiler","directed-elimination-race","directed-bigger-fish","directed-pincer","directed-cash-register","directed-throne"],"Forecasting":["event-horizon","event-horizon-elimination-race","regret-min","softmax-adversary","second-order","rational-coalition","interval-certificate","crown-forecast","prey-prediction","ringside","musical-chairs","carcass-split","promotion-corridor","twin-fronts","kingmaker-gift"],"Paranoid":["paranoid-q","brs-round","brs-q","brs-menu-floor-round","paranoid-q-safety","brs-round-material","brs-q-mobility","brs-menu-throne","brs-k2","paranoid-family-panel"]};
   const TEACHER_TEAM_SIZE = 4;
-  // Four teams of four for one game, one per seat, no expert at two seats: teacher_path.draw_team's rule (a random family among
-  // those with an expert still free, then one of its free experts), with a generator seeded by the game's number, so a reloaded
-  // game keeps its teams.
   function teacherTeams(gameId) {
     let h = 2166136261 >>> 0;
     for (const ch of 'hornet-beta3-teacher-' + gameId) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619) >>> 0; }
@@ -102,23 +68,24 @@
     return teams;
   }
   const DEV = 'CURRENT5S';
-  const DEFAULT_SEATS = [0, 1, 2, 3].map(i => ({ controller: i === 0 ? 'human' : 'engine', preset: 'DPF', agent_cmd: '', agent_timeout: 180 }));   // public beta 3
-  const DEFAULT_DELAY = 0.6;                // current_table.py: CurrentTable(0.6)
-  /* Python's TOKEN_RE with ONE deliberate difference (asked for by the main thread, 2026-11-13): a promotion may also
-     end in "=D". The engines name a promotion that way ("d8-d7=D"), and table_base.py's pattern knows only
-     =Q/R/B/N: on the PC a development-line engine that promotes stops the game ("returned no executable move") and
-     a line preview stops at a promotion. The tablet copy accepts the token; whether the move is legal is still
-     decided by the referee (a played move) or by the preview helper (a previewed line). */
+  const DEFAULT_SEATS = [0, 1, 2, 3].map(i => ({ controller: i === 0 ? 'human' : 'engine', preset: ENG.DEFAULT_ENGINE, agent_cmd: '', agent_timeout: 180 }));
+  const DEFAULT_DELAY = 0.6;
   const TOKEN_SOURCE = '\\b(O-O-O|O-O|[a-n](?:1[0-4]|[1-9])-[a-n](?:1[0-4]|[1-9])(?:=[QRBND])?)\\b';
-  const TOKEN_FULL = new RegExp('^(?:' + TOKEN_SOURCE + ')$');     // Python: TOKEN_RE.fullmatch
+  const TOKEN_FULL = new RegExp('^(?:' + TOKEN_SOURCE + ')$');
   const HELPER_ENDS = ['status ', 'error '];
   const SEARCH_ENDS = ['end', 'error '];
   const CURRENT_CONFIGURATION = 'seatro; full focal history; review_share25; main nodes unlimited; verification nodes2000';
 
   const GAME_KEY = 'hornet2-current-tablet-game-v1';
   const FLAGS_KEY = 'hornet2-current-tablet-flags-v1';
-  const ASIDE_KEY = 'hornet2-current-tablet-kept-aside-v1';   // names of the copies kept aside (see _set_aside)
-  const WASM_NAME = 'hornet2-current.wasm';
+  const ASIDE_KEY = 'hornet2-current-tablet-kept-aside-v1';
+  const SEATS_MARK_KEY = 'hornet2-current-tablet-seats-default-mark';
+  const SEATS_MARK = 'beta-3.2.2';
+  const WASM_NAME = ENG.FILES.new.file;
+  const presetProgram = p => (p.team === 'teacher' ? 'teacher' : p.team ? 'team' : p.probe_ms !== undefined ? 'seat_ro_probe' : 'hornet2');
+  const presetFile = p => p.file || 'new';
+  const usablePreset = k => own(PRESETS, k) && own(ENG.FILES, presetFile(PRESETS[k])) && ENG.FILES[presetFile(PRESETS[k])].programs.includes(presetProgram(PRESETS[k]));
+  const seatArgv = p => ENG.startArgv({ argv: p.argv || ENG.SEAT_ARGV.concat(p.flags || []), env: p.env || ENG.ENGINE_ENV, browser_env: p.browser_env || {} });
   const MSG_AGENT = 'AI agent seats need a computer; they are not part of the tablet copy';
   const MSG_TRACE = 'Search recording runs on the PC only; it is not part of the tablet copy.';
   const MSG_OBSERVER = 'The Search Observer runs on the PC only; it is not part of the tablet copy.';
@@ -127,9 +94,7 @@
   class EngineError extends Error {
     constructor(message) { super(message); this.name = 'EngineError'; }
   }
-  // An engine process that did not start, did not answer, or crashed (as opposed to an engine that answered "no").
   function processError(message) { const e = new EngineError(message); e.process_failure = true; return e; }
-  // A request the Python handler would die on (the browser then sees a failed fetch, not a reply).
   class HandlerCrash extends Error {
     constructor(message) { super(message); this.name = 'HandlerCrash'; }
   }
@@ -137,12 +102,11 @@
     constructor(message) { super(message); this.name = 'SavedGameProblem'; }
   }
 
-  // ---------------------------------------------------------------- small Python-compatible helpers
   const PY_SPACE = '\\t\\n\\x0b\\x0c\\r\\x1c-\\x1f \\x85\\xa0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000';
   const PY_SPACE_RUN = new RegExp('[' + PY_SPACE + ']+');
   const PY_SPACE_ENDS = new RegExp('^[' + PY_SPACE + ']+|[' + PY_SPACE + ']+$', 'g');
   const pyStrip = s => s.replace(PY_SPACE_ENDS, '');
-  function pySplit(s) {                                   // str.split()
+  function pySplit(s) {
     const t = pyStrip(String(s));
     return t === '' ? [] : t.split(PY_SPACE_RUN);
   }
@@ -150,7 +114,7 @@
   const last = a => a[a.length - 1];
   const movesSuffix = tokens => (tokens.length ? ' moves ' + tokens.join(' ') : '');
   const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
-  const getOr = (o, k, d) => (own(o, k) ? o[k] : d);       // dict.get(k, d)
+  const getOr = (o, k, d) => (own(o, k) ? o[k] : d);
   const isDict = v => v !== null && typeof v === 'object' && !Array.isArray(v);
   const clone = v => JSON.parse(JSON.stringify(v));
 
@@ -167,7 +131,7 @@
     if (Number.isNaN(x)) return json ? 'NaN' : 'nan';
     if (x === Infinity) return json ? 'Infinity' : 'inf';
     if (x === -Infinity) return json ? '-Infinity' : '-inf';
-    if (Number.isInteger(x) && Math.abs(x) < 1e16) return String(x);   // held as a whole number here (Python prints its floats as 180.0)
+    if (Number.isInteger(x) && Math.abs(x) < 1e16) return String(x);
     const parts = x.toExponential().split('e');
     const exp = Number(parts[1]), neg = parts[0].startsWith('-');
     const digits = parts[0].replace('-', '').replace('.', '');
@@ -198,7 +162,7 @@
     }
     return q + out + q;
   }
-  function pyRepr(v) {                                     // repr() of the values that reach error messages
+  function pyRepr(v) {
     if (v === null || v === undefined) return 'None';
     if (v === true) return 'True';
     if (v === false) return 'False';
@@ -209,7 +173,7 @@
   }
   const pyStr = v => (typeof v === 'string' ? v : pyRepr(v));
 
-  function pyJsonStr(s) {                                  // json.dumps of a str (ensure_ascii=True)
+  function pyJsonStr(s) {
     let out = '"';
     for (let i = 0; i < s.length; i++) {
       const c = s.charCodeAt(i);
@@ -225,7 +189,6 @@
     }
     return out + '"';
   }
-  // json.dumps(value) (indent undefined) or json.dumps(value, indent=N): Python's separators and escapes.
   function pyJsonDumps(value, indent) {
     const pretty = indent !== undefined && indent !== null;
     const item = pretty ? ',' : ', ';
@@ -248,7 +211,7 @@
     return walk(value, 0);
   }
 
-  function pyInt(v) {                                      // int(v) for values that arrive in JSON or a query string
+  function pyInt(v) {
     if (typeof v === 'number') {
       if (!Number.isFinite(v)) throw new HandlerCrash('cannot convert ' + v + ' to integer');
       return Math.trunc(v);
@@ -261,7 +224,7 @@
     }
     throw new HandlerCrash('int() argument must be a string or a real number');
   }
-  function pyFloat(v, Err) {                               // float(v)
+  function pyFloat(v, Err) {
     Err = Err || HandlerCrash;
     if (typeof v === 'number') return v;
     if (typeof v === 'boolean') return v ? 1 : 0;
@@ -274,13 +237,12 @@
     }
     throw new Err('float() argument must be a string or a real number');
   }
-  function pyIndex(arr, i) {                               // arr[i] with Python's negative indices and IndexError
+  function pyIndex(arr, i) {
     const k = i < 0 ? arr.length + i : i;
     if (!Number.isInteger(k) || k < 0 || k >= arr.length) throw new HandlerCrash('list index out of range');
     return arr[k];
   }
 
-  // SHA-256 of a text (UTF-8) or of bytes, as lower-case hex. Synchronous: crypto.subtle is not available everywhere.
   const SHA_K = new Uint32Array([
     0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5, 0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3,
     0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174, 0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
@@ -322,7 +284,6 @@
     return hex;
   }
 
-  // ---------------------------------------------------------------- parsing (table_base.py)
   function parseStatus(line) {
     const w = typeof line === 'string' ? pySplit(line) : [];
     if (!w.length || w[0] !== 'status') throw new EngineError('not a status line: ' + pyRepr(line));
@@ -345,7 +306,6 @@
              state: state };
   }
 
-  // fen4x board field: 14 rows from rank 14 down, comma-separated cells, digits = empty squares.
   function parseBoard(fen4x) {
     const rows = last(fen4x.split('-')).split('/');
     const board = [];
@@ -360,9 +320,7 @@
     return board;
   }
 
-  // Seats whose pieces check `seat`'s king (the PC Table's checking_seats, 6 Dec; the page's inCheck, the same rules as the
-  // engine's rules::in_check): a dead seat threatens nothing, a dead-king walker only by king adjacency, rays stop at corners.
-  const PAWN_CAPTURE = { R: [[1, 1], [1, -1]], B: [[1, 1], [-1, 1]], Y: [[-1, 1], [-1, -1]], G: [[1, -1], [-1, -1]] };   // (rank, file)
+  const PAWN_CAPTURE = { R: [[1, 1], [1, -1]], B: [[1, 1], [-1, 1]], Y: [[-1, 1], [-1, -1]], G: [[1, -1], [-1, -1]] };
   function checkingSeats(board, status, seat) {
     const at = (f, r) => (0 <= f && f < 14 && 0 <= r && r < 14 && !((f < 3 || f > 10) && (r < 3 || r > 10))) ? board[13 - r][f] : false;
     const kind = c => { const k = c.slice(1).replace(/^~+/, '')[0]; return k === 'D' ? 'Q' : k; };
@@ -402,16 +360,17 @@
   function parseInfo(line) {
     const w = pySplit(line);
     const out = { kind: w.length > 1 ? w[1] : '', raw: line };
-    let i = 2;
+    let i = 2, last = null;
     while (i < w.length) {
       if (w[i] === 'pv') { out.pv = w.slice(i + 1); break; }
-      if (i + 1 < w.length) out[w[i]] = w[i + 1];
+      if (w[i].includes('=') && last !== null) { out[last] = out[last] + ' ' + w[i]; i += 1; continue; }
+      if (i + 1 < w.length) { out[w[i]] = w[i + 1]; last = w[i]; }
       i += 2;
     }
     return out;
   }
 
-  function parseLegal(line) {                              // "legal tok@frm@to ..." -> [{tok, frm, to}]
+  function parseLegal(line) {
     return pySplit(line).slice(1).map(x => {
       const parts = x.split('@'), m = {};
       ['tok', 'frm', 'to'].forEach((k, i) => { if (i < parts.length) m[k] = parts[i]; });
@@ -420,11 +379,10 @@
   }
 
   function previewRootKey(game_id, tokens) {
-    return sha256Hex(pyJsonDumps([game_id, tokens]).replace(/, /g, ',').replace(/: /g, ':'));   // separators=(',', ':'); tokens hold no spaces
+    return sha256Hex(pyJsonDumps([game_id, tokens]).replace(/, /g, ',').replace(/: /g, ':'));
   }
 
-  class RowProblem extends Error {}                        // Python: ValueError / KeyError / TypeError while reading rows
-  // Keep replay status separate from the legacy row's token list.
+  class RowProblem extends Error {}
   function parseExpertRows(lines) {
     const rows = [], metadata = new Map();
     for (const line of lines) {
@@ -433,7 +391,7 @@
         if (w.length < 4 || w[3] !== 'pv') throw new EngineError('Malformed candidate line');
         const parts = w[1].split('@');
         if (parts.length !== 3) {
-          throw new RowProblem((parts.length < 3 ? 'not enough' : 'too many') + ' values to unpack (expected 3, got ' + parts.length + ')');   // Python 3.14's wording
+          throw new RowProblem((parts.length < 3 ? 'not enough' : 'too many') + ' values to unpack (expected 3, got ' + parts.length + ')');
         }
         rows.push({ tok: parts[0], frm: parts[1], to: parts[2], score: pyFloat(w[2], RowProblem), line: w.slice(4) });
       } else if (line.startsWith('row_replay ')) {
@@ -481,7 +439,6 @@
     return rows;
   }
 
-  // current_table.py: the reply checks of the development line.
   function parseCurrentReply(lines, sourceSha) {
     if (!lines.length || last(lines) !== 'end' || lines.filter(x => x === 'end').length !== 1 || lines.some(x => x.startsWith('error'))) {
       throw new EngineError('current development search failed: ' + lines.slice(-3).join(' | '));
@@ -503,15 +460,9 @@
   }
 
   const validSeats = seats => Array.isArray(seats) && seats.length === 4 && seats.every(s =>
-    isDict(s) && ['human', 'engine', 'agent'].includes(s.controller) && typeof s.preset === 'string' && own(PRESETS, s.preset)
+    isDict(s) && ['human', 'engine', 'agent'].includes(s.controller) && typeof s.preset === 'string' && usablePreset(s.preset)
     && typeof s.agent_cmd === 'string' && typeof s.agent_timeout === 'number' && s.agent_timeout > 0 && s.agent_timeout <= 3600);
 
-  // ---------------------------------------------------------------- storage
-  /* The Android app offers HornetAndroid.saveText(key, text), which returns only when the text is on disk, and
-     HornetAndroid.loadText(key). The browser writes localStorage in delayed batches, so an app that is killed could
-     come back a few moves earlier. With the bridge every save goes to BOTH places, and what the bridge holds is
-     preferred when it is a non-empty text. A failing bridge never fails a save that localStorage took, and the
-     other way round; only when nothing took the text does the save fail. */
   function bridgedStorage(local, bridge) {
     const canSave = !!bridge && typeof bridge.saveText === 'function';
     const canLoad = !!bridge && typeof bridge.loadText === 'function';
@@ -523,7 +474,7 @@
             const text = bridge.loadText(key);
             answered = true;
             if (typeof text === 'string' && text !== '') return text;
-          } catch (e) { /* fall back to localStorage */ }
+          } catch (e) {  }
         }
         try { return local.getItem(key); } catch (e) { if (answered) return null; throw e; }
       },
@@ -536,18 +487,17 @@
         if (!kept) throw problem || new Error('the text could not be stored');
       },
       removeItem(key) {
-        try { local.removeItem(key); } catch (e) { /* nothing to remove there */ }
-        if (canSave) { try { bridge.saveText(key, ''); } catch (e) { /* an empty text counts as none */ } }
+        try { local.removeItem(key); } catch (e) {  }
+        if (canSave) { try { bridge.saveText(key, ''); } catch (e) {  } }
       },
       key(i) { try { return local.key(i); } catch (e) { return null; } },
       get length() { try { return local.length; } catch (e) { return 0; } },
     };
   }
 
-  // ---------------------------------------------------------------- processes
   class Mutex {
     constructor() { this.tail = Promise.resolve(); }
-    acquire() {                                            // resolves with the function that releases the lock
+    acquire() {
       let release;
       const held = new Promise(r => { release = r; });
       const before = this.tail;
@@ -556,16 +506,13 @@
     }
   }
 
-  /* One line-protocol process (Python: Proc). `request` and `helper` both mean "send one line, get that command's
-     reply lines": the process layer (a Web Worker holding one WebAssembly instance, or a test adapter) delimits the
-     reply, so there are no fences. A reply that does not come within the time limit, or a crashed process, raises
-     EngineError and the process is discarded. */
   class Proc {
-    constructor(table, name, argv, canRestart) {
+    constructor(table, name, argv, canRestart, file) {
       this.table = table;
       this.name = name;
       this.argv = argv;
-      this.canRestart = canRestart || null;                // (cmd) => may a lost process be started afresh for this command?
+      this.file = file || 'new';
+      this.canRestart = canRestart || null;
       this.impl = null;
       this.started = false;
       this.closed = false;
@@ -578,16 +525,15 @@
     _discard() {
       const impl = this.impl;
       this.impl = null;
-      if (impl) { try { impl.close(); } catch (e) { /* already gone */ } }
+      if (impl) { try { impl.close(); } catch (e) {  } }
     }
 
-    _exclusive(fn) {                                       // one command in flight per process
+    _exclusive(fn) {
       const run = this.tail.then(fn);
       this.tail = run.then(() => undefined, () => undefined);
       return run;
     }
 
-    // Settle with the process layer's answer, or fail (and discard the process) on a time-out, a crash or close().
     _guard(work, seconds, failure) {
       const timers = this.table.timers;
       return new Promise((resolve, reject) => {
@@ -617,7 +563,7 @@
       if (this.closed) throw processError(this.name + ': process was closed');
       if (this.impl) return this.impl;
       if (this.started && !(this.canRestart && this.canRestart(cmd))) throw processError(this.name + ': process is not running');
-      const impl = this.table.createProcess(this.name);
+      const impl = this.table.createProcess(this.name, this.file);
       this.impl = impl;
       this.started = true;
       await this._guard(Promise.resolve().then(() => impl.start(this.argv.slice())), 30, 'could not start');
@@ -626,7 +572,6 @@
 
     start() { return this._exclusive(() => this._ensure(null)).then(() => undefined); }
 
-    // Python request(): every reply line of `cmd`.
     request(cmd, timeout) {
       return this._exclusive(async () => {
         const impl = await this._ensure(cmd);
@@ -639,7 +584,6 @@
       });
     }
 
-    // Python helper(): the reply up to and including its closing line (`status …`/`error …`, or `end`/`error …`).
     async helper(cmd, timeout, ends) {
       ends = ends || HELPER_ENDS;
       const lines = await this.request(cmd, timeout);
@@ -656,7 +600,6 @@
     }
   }
 
-  // ---------------------------------------------------------------- the table (Table + CurrentTable)
   class Table {
     constructor(options) {
       this.createProcess = options.createProcess;
@@ -664,8 +607,8 @@
       this.storage = options.storage || null;
       this.resolveBinaries = options.binaries;
       this.intents = [];
-      this.rev = 0;                     // any snapshot change (long-poll)
-      this.seq = 0;                     // position version: changes only when the game state changes
+      this.rev = 0;
+      this.seq = 0;
       this.game_id = 0;
       this.seats = DEFAULT_SEATS.map(s => Object.assign({}, s));
       this.paused = true;
@@ -687,21 +630,19 @@
       this.binaries = {};
       this.running = true;
       this.waiters = new Set();
-      this.persist = false;             // nothing is written to storage until start-up has dealt with a saved game
-      this.seat_proc = null;            // at most one seat process exists, and only while its move is being chosen
-      this.experts_proc = null;         // exists only while one /api/experts request runs its analyses
+      this.persist = false;
+      this.seat_proc = null;
+      this.kept = [null, null, null, null];
+      this.experts_proc = null;
       this.experts_cache = new Map();
       this.experts_lock = new Mutex();
       this.preview_lock = new Mutex();
-      // The referee owns the game. A lost referee may only be started afresh by a command that defines the whole game.
-      this.referee = new Proc(this, 'current-referee', ['hornet2', '--search', 'greedy', '--rules', 'rulebook', '--site', 'chesscom'],
-                              cmd => cmd === 'newgame' || (typeof cmd === 'string' && cmd.startsWith('position ')));
-      this.helper = new Proc(this, 'current-helper', ['ui_legal'], () => true);
-      // A second stateless helper answers page previews of an engine's expected line; it never touches the game.
-      this.preview_helper = new Proc(this, 'current-preview', ['ui_legal'], () => true);
+      this.referee = new Proc(this, 'current-referee', ENG.startArgv(ENG.REFEREE),
+                              cmd => cmd === 'newgame' || (typeof cmd === 'string' && cmd.startsWith('position ')), ENG.REFEREE.file);
+      this.helper = new Proc(this, 'current-helper', ENG.startArgv(ENG.HELPER), () => true, ENG.HELPER.file);
+      this.preview_helper = new Proc(this, 'current-preview', ENG.startArgv(ENG.HELPER), () => true, ENG.HELPER.file);
     }
 
-    // Start-up: Python's Table.__init__, then CurrentTable.restore when this tablet holds a saved game.
     async init() {
       let raw = null, readProblem = null;
       if (this.storage) {
@@ -711,6 +652,7 @@
       await Promise.all([this.referee.start(), this.helper.start(), this.preview_helper.start()]);
       await this._reset_game();
       if (raw !== null && raw !== undefined) await this._restore_or_set_aside(raw);
+      this._seats_default_once();
       this.persist = true;
       if (readProblem !== null) {
         this.notice = 'This device does not let the app read its saved game (' + readProblem + '). A new game was started.';
@@ -720,7 +662,26 @@
       this._run();
     }
 
-    // ---- state shared with page requests ----
+    _seats_default_once() {
+      if (!this.storage) return;
+      let mark = null;
+      try { mark = this.storage.getItem(SEATS_MARK_KEY); } catch (e) { return; }
+      if (mark === SEATS_MARK) return;
+      const next = DEFAULT_SEATS.map(s => Object.assign({}, s));
+      if (!deepEqual(next, this.seats)) {
+        this.seats = next;
+        const reset = 'The seats are back to the new default: you play Red against three of the new engine ('
+                      + PRESETS[ENG.DEFAULT_ENGINE].label + '). Engine 1 is still in Seats & settings.';
+        if (this.notice && this.notice.startsWith('Saved game loaded.')) {
+          this.notice = 'Saved game loaded. All ' + this.tokens.length + ' earlier moves preserved. ' + this._play_on_hint() + ' ' + reset;
+        } else {
+          this.notice = (this.notice ? this.notice + ' ' : '') + reset;
+        }
+        this._bump();
+      }
+      try { this.storage.setItem(SEATS_MARK_KEY, SEATS_MARK); } catch (e) {  }
+    }
+
     _bump(position) {
       this.rev += 1;
       if (position) {
@@ -732,7 +693,6 @@
       for (const wake of waiting) wake();
     }
 
-    // Resolves at the next _bump, or after `seconds` when given.
     _wait(seconds) {
       return new Promise(resolve => {
         let timer = null;
@@ -746,7 +706,6 @@
       });
     }
 
-    // GET /api/state: answer when `rev` differs from the page's, else after 20 s.
     async wait_for_change(since) {
       const end = this.timers.monotonic() + 20;
       while (this.rev === since && this.running) {
@@ -758,7 +717,7 @@
 
     snapshot() {
       const presets = {};
-      for (const k of MENU) presets[k] = PRESETS[k].label;   // public beta 3: the short engine menu
+      for (const k of MENU) presets[k] = PRESETS[k].label;
       return { rev: this.rev, seq: this.seq, game_id: this.game_id, paused: this.paused, phase: this.phase,
                thinking: this.thinking, error: this.error, notice: this.notice, rejection: this.rejection,
                seats: this.seats, presets: presets, move_delay: this.move_delay,
@@ -773,13 +732,10 @@
       if (this.error || st.state !== 'ongoing' || this._live_count() <= 1) return null;
       const seat = SEATS.indexOf(st.side);
       if (st.dkw[seat]) return 'walker';
-      // The PC Table's fix of 6 Dec: a seat with no legal move is the referee's, whoever controls it,
-      // so a checkmated human seat is retired and paid instead of the game waiting for ever.
       if (!this.legal.length) return 'referee';
       return this.seats[seat].controller;
     }
 
-    // What restarts a paused game: the human's own move when a human seat is to move, otherwise Start or Resume.
     _play_on_hint() {
       if (this._waiting_for() === 'human') return 'Make your move; the engines answer it.';
       return this.plies.length ? 'Press Resume.' : 'Press Start.';
@@ -790,7 +746,6 @@
       return [0, 1, 2, 3].filter(i => !st.dead[i] && !st.dkw[i]).length;
     }
 
-    // ---- page intents ----
     set_pause(paused, step) {
       this.paused = paused;
       this.step_once = !!step;
@@ -808,7 +763,6 @@
       this._bump();
     }
 
-    // ---- the controller: the only code that talks to the referee, the helper and the seat engines ----
     async _run() {
       while (this.running) {
         while (!this.intents.length && !this._should_act()) {
@@ -821,8 +775,6 @@
           else if (this._should_act()) await this._play_turn();
         } catch (e) {
           if (!this.running) return;
-          // Python stops the game on EngineError only (any other exception would end its controller thread without a
-          // message); here every failure stops the game with its message, because nothing could restart the controller.
           const why = e instanceof EngineError ? e.message : 'internal error: ' + String(e && e.message || e);
           this.error = 'Stopped: ' + why + '. The game is paused; start a new game or go back a move.';
           this.paused = true;
@@ -845,6 +797,7 @@
         await this._reset_game();
       } else if (k === 'seats') {
         this.seats = it.seats;
+        this._close_kept(false);
         this.notice = 'Seat settings changed; they apply from the next move.';
         this._bump();
         this._save();
@@ -879,7 +832,6 @@
       this._bump(true);
     }
 
-    // Referee fen4x + status must equal the helper's replay of the accepted move list.
     async _sync_check(ref_status) {
       const ref_fen = pyStrip(removePrefix(String(last(await this.referee.request('fen4x'))), 'fen4x '));
       const lines = await this.helper.helper('position startpos' + movesSuffix(this.tokens));
@@ -900,26 +852,34 @@
       this.desync_checks += 1;
     }
 
-    // Append one ply: the referee already accepted `token`; capture and point changes come from the boards.
     _record(mover, token, by, info, before) {
       const st_before = before[0], board_before = before[1], legal_before = before[2];
-      const mv = legal_before.find(m => m.tok === token) || null;
+      let mv = legal_before.find(m => m.tok === token) || null;
+      const locked = mv === null && token.endsWith('R') && token !== 'R';
+      if (locked) mv = legal_before.find(m => m.tok === token.slice(0, -1)) || null;
       let capture = null;
       if (mv && token !== 'R' && token !== 'S') {
         const target = pieceAt(board_before, mv.to);
         if (target && target[0] !== mover.toLowerCase()) capture = { owner: target[0].toUpperCase(), piece: target.slice(1) };
       }
       const delta = this.status.points.map((a, i) => a - st_before.points[i]);
-      const notes = [];
+      const notes = locked ? [NAMES[SEATS.indexOf(mover)] + ' resigned right after the move: first place is safe'] : [];
       for (let i = 0; i < 4; i++) {
-        if (this.status.dead[i] && !st_before.dead[i]) notes.push(NAMES[i] + ' eliminated');
+        if (this.status.dead[i] && !st_before.dead[i]) {
+          if (token === 'S' && st_before.dkw[i]) {
+            const gains = delta.map((d, j) => d ? NAMES[j] + ' ' + (d > 0 ? '+' : '') + d : null).filter(Boolean).join(', ');
+            notes.push(NAMES[i] + "'s king had no safe step left and is off the board" + (gains ? ' (' + gains + ')' : ''));
+            continue;
+          }
+          notes.push(NAMES[i] + ' eliminated');
+        }
         if (this.status.dkw[i] && !st_before.dkw[i]) notes.push(NAMES[i] + ' resigned (king walks)');
       }
       if (this.status.state === 'draw' && st_before.state !== 'draw') notes.push('draw claimed');
       this.plies.push({ n: this.plies.length + 1, mover: mover, token: token, frm: mv ? mv.frm : null, to: mv ? mv.to : null,
                         by: by, capture: capture, delta: delta, points: this.status.points, notes: notes,
                         info: info, fen4x: this.fen4x, status: this.status,
-                        engine_build: Object.assign({}, this.binaries) });      // CurrentTable._record
+                        engine_build: Object.assign({}, this.binaries) });
       this.rejection = null;
       this.notice = null;
       this._bump(true);
@@ -928,7 +888,7 @@
     _before() { return [this.status, this.board, this.legal]; }
 
     async _referee_move(token) {
-      const lines = await this.referee.request('move ' + token);
+      const lines = await this.referee.request('move-token ' + token);
       if (!lines.length || !lines[0].startsWith('moved ')) return [null, lines];
       const canon = lines[0].replace(/^\s*\S+\s+/, '');
       if (canon === '' || canon === lines[0]) throw new EngineError('the referee accepted ' + token + ' without naming the move: ' + pyRepr(lines));
@@ -948,8 +908,6 @@
       if (canon === null) return this._reject('The engine refused ' + token + ': ' + lines.join(' | '));
       this.tokens.push(canon);
       await this._sync_check(parseStatus(last(lines)));
-      // A human move means play on. A new game, a takeback and a reopened game come up paused, and without this the
-      // engine seats never answered the human's move until Start or Resume was pressed (fixed 11 Dec).
       this.paused = false;
       this._record(SEATS[seat], canon, 'human', null, before);
     }
@@ -972,8 +930,6 @@
       this._bump(true);
     }
 
-    /* Rebuild an engine process from the move list: `position` for the first stretch, then the engine's own `go`
-       for each `retire` (it must retire, never move) and `move` for the rest. */
     async _rebuild(proc, tokens, timeout) {
       timeout = timeout === undefined ? 60 : timeout;
       const segs = [[]];
@@ -986,12 +942,12 @@
       let lastLine = last(r);
       for (const seg of segs.slice(1)) {
         const g = await proc.request('go', timeout);
-        if (!g.some(l => l.endsWith(' removed')) || g.some(l => l.startsWith('bestmove'))) {
+        if (!g.some(l => l.endsWith(' removed')) || g.some(l => l.startsWith('bestmove') && pySplit(l).slice(1).join(' ') !== 'S')) {
           throw new EngineError(proc.name + ' did not retire the stuck seat while rebuilding: ' + pyRepr(g));
         }
         lastLine = last(g);
         for (const t of seg) {
-          const m = await proc.request('move ' + t, timeout);
+          const m = await proc.request('move-token ' + t, timeout);
           if (!m.length || !m[0].startsWith('moved ')) throw new EngineError(proc.name + ' refused ' + t + ' while rebuilding: ' + pyRepr(m));
           lastLine = last(m);
         }
@@ -999,9 +955,6 @@
       return lastLine;
     }
 
-    /* Tablet memory rule: a WebAssembly instance that has searched keeps its caches for as long as it lives, so a seat
-       process is created for one move and closed as soon as that move has been read. (Python keeps one per seat; both
-       rebuild the engine from the whole move list before every search, so nothing is lost.) */
     async _with_seat_proc(seat, argv, work) {
       if (this.seat_proc) this.seat_proc.close();
       const proc = new Proc(this, 'current-seat-' + SEATS[seat], argv, null);
@@ -1011,6 +964,38 @@
       } finally {
         proc.close();
         if (this.seat_proc === proc) this.seat_proc = null;
+      }
+    }
+
+    async _kept_seat_proc(seat, key, preset) {
+      const cur = this.kept[seat];
+      if (cur && cur.preset === key && cur.proc.alive()) return cur.proc;
+      if (cur) cur.proc.close();
+      this.kept[seat] = null;
+      const proc = new Proc(this, 'current-seat-' + SEATS[seat], seatArgv(preset), null, presetFile(preset));
+      try {
+        await proc.start();
+        for (const c of preset.cmds) {
+          const r = await proc.request(c);
+          if (!(r.length === 1 && r[0] === 'ok')) throw new EngineError(NAMES[seat] + ' engine refused "' + c + '": ' + pyRepr(r));
+        }
+      } catch (e) {
+        proc.close();
+        throw e;
+      }
+      this.kept[seat] = { preset: key, proc: proc };
+      return proc;
+    }
+
+    _close_kept(all) {
+      for (let i = 0; i < 4; i++) {
+        const cur = this.kept[i];
+        if (!cur) continue;
+        const s = this.seats[i];
+        if (all || !(s && s.controller === 'engine' && s.preset === cur.preset)) {
+          cur.proc.close();
+          this.kept[i] = null;
+        }
       }
     }
 
@@ -1031,7 +1016,6 @@
       const before = this._before();
       const t0 = this.timers.monotonic();
       if (stuck || walker) {
-        // The referee plays walker moves (greedy) and retires a seat with no legal move; no seat engine is asked.
         const lines = await this.referee.request('go', 60);
         const bestLine = lines.find(l => l.startsWith('bestmove '));
         const best = bestLine === undefined ? null : pySplit(bestLine)[1];
@@ -1041,9 +1025,8 @@
         else throw new EngineError('the referee neither moved nor retired ' + NAMES[seat] + ': ' + pyRepr(lines));
         await this._sync_check(parseStatus(last(lines)));
         if (moved) {
-          this._record(SEATS[seat], best, 'walker (referee, greedy)', null, before);
+          this._record(SEATS[seat], best, 'walker (referee, at random)', null, before);
         } else {
-          // The PC Table (6 Dec): the move list names the checkmate or stalemate and the points it gave.
           const stBefore = before[0], boardBefore = before[1];
           const delta = this.status.points.map((p, i) => p - stBefore.points[i]);
           const by = checkingSeats(boardBefore, stBefore, SEATS[seat]);
@@ -1057,12 +1040,11 @@
           this._bump(true);
         }
       } else if (kind === 'engine' && preset.team) {
-        // A model of experts (public beta 3): one run of the team program on the game so far, in a process for this move only.
         const position = 'startpos moves ' + this.tokens.join(' ');
         const teacher = preset.team === 'teacher';
         const team = teacher ? teacherTeams(this.game_id)[seat] : null;
         const argv = teacher ? TEACHER_ENV.map(kv => 'env:' + kv).concat(['teacher']) : ['team'];
-        const line = teacher ? 'pick ' + team.join('+') + ' ' + preset.member_nodes + ' a4 ' + position : 'pick ' + preset.team_nodes + ' a4 ' + position;   // beta 3.1: the A4 screen
+        const line = teacher ? 'pick ' + team.join('+') + ' ' + preset.member_nodes + ' a4 ' + position : 'pick ' + preset.team_nodes + ' a4 ' + position;
         const lines = await this._with_seat_proc(seat, argv, proc => proc.request(line, 1800));
         const out = {};
         for (const l of lines) { const i = l.indexOf(' '); if (i > 0 && !(l.slice(0, i) in out)) out[l.slice(0, i)] = l.slice(i + 1); }
@@ -1072,20 +1054,28 @@
         if (teacher) { info.team = team.join('+'); info.source = out.SOURCE; }
         await this._submit(seat, out.PICK, 'engine ' + cfg.preset, info, before);
       } else if (kind === 'engine') {
-        const argv = ['hornet2', '--rules', 'rulebook', '--site', 'chesscom'].concat(preset.flags);
-        const lines = await this._with_seat_proc(seat, argv, async proc => {
-          for (const c of preset.cmds) {
-            const r = await proc.request(c);
-            if (!(r.length === 1 && r[0] === 'ok')) throw new EngineError(NAMES[seat] + ' engine refused "' + c + '": ' + pyRepr(r));
-          }
+        let lines;
+        if (preset.process === 'kept') {
+          const proc = await this._kept_seat_proc(seat, cfg.preset, preset);
           await this._rebuild(proc, this.tokens);
-          return proc.request('go', 900);
-        });
+          lines = await proc.request('go', 900);
+        } else {
+          lines = await this._with_seat_proc(seat, seatArgv(preset), async proc => {
+            for (const c of preset.cmds) {
+              const r = await proc.request(c);
+              if (!(r.length === 1 && r[0] === 'ok')) throw new EngineError(NAMES[seat] + ' engine refused "' + c + '": ' + pyRepr(r));
+            }
+            await this._rebuild(proc, this.tokens);
+            return proc.request('go', 900);
+          });
+        }
         const infoLine = lines.find(l => l.startsWith('info ') && !l.startsWith('info string'));
         const info = infoLine === undefined ? null : parseInfo(infoLine);
         const bestLine = lines.find(l => l.startsWith('bestmove '));
         const best = bestLine === undefined ? null : pySplit(bestLine)[1];
         if (info !== null) info.ms_wall = Math.round((this.timers.monotonic() - t0) * 1000);
+        const studyLine = lines.find(l => l.startsWith('info study '));
+        if (info !== null && studyLine !== undefined) info.study = studyLine;
         if (best === null || best === undefined || best === 'none') {
           throw new EngineError(NAMES[seat] + ' engine gave no move although the referee has legal moves: ' + pyRepr(lines));
         }
@@ -1099,7 +1089,6 @@
       await this._pace();
     }
 
-    // current_table.py: one move of the development line through the seat_ro_probe program.
     async _play_current(seat, cfg, preset) {
       this.thinking = { seat: SEATS[seat], kind: 'engine', started: this.timers.now(), label: preset.label };
       this.phase = 'thinking';
@@ -1108,8 +1097,6 @@
       const before = this._before();
       const started = this.timers.monotonic();
       const position = 'position startpos' + movesSuffix(this.tokens);
-      // The probe rebuilds both the board and the focal targeting memory before choosing, then returns a proposal
-      // for the game's referee. Python allows 60 s for its 5 s search; the same 55 s of slack is kept for 15 and 30 s.
       const lines = await this._with_seat_proc(seat, ['seat_ro_probe'], proc =>
         proc.helper('probe seatro ' + preset.probe_ms + ' ' + position, 55 + preset.probe_ms / 1000, SEARCH_ENDS));
       const reply = parseCurrentReply(lines, getOr(this.binaries, WASM_NAME, null)), best = reply[0], info = reply[1];
@@ -1129,7 +1116,6 @@
       this._record(SEATS[seat], canon, by, info, before);
     }
 
-    // Optional delay between automatic moves so a person can follow the game; intents cut it short.
     async _pace() {
       const end = this.timers.monotonic() + this.move_delay;
       while (this.timers.monotonic() < end && !this.intents.length && this.running) {
@@ -1137,8 +1123,6 @@
       }
     }
 
-    /* Boards along an engine's expected line, from the position before move `ply` was played.
-       Read-only: replayed on the preview helper, never sent to the referee or a seat engine. */
     async preview(ply, pv, game_id, root_key) {
       if (!(1 <= ply && ply <= this.plies.length)) return { error: 'no such move' };
       const base = this.tokens.slice(0, ply - 1);
@@ -1182,9 +1166,6 @@
       return Object.assign({}, result, { steps: steps, stopped: null });
     }
 
-    /* What each implemented expert thought for the decision at move `ply`: the same position the mover faced,
-       searched independently by each expert. Read-only; nothing here reaches the referee or a seat engine.
-       Tablet memory rule: the expert process exists only while one request runs its uncached analyses. */
     async experts_view(ply, nodes) {
       if (!(1 <= ply && ply <= this.plies.length)) return { error: 'no such move' };
       const p = this.plies[ply - 1], game_id = this.game_id;
@@ -1195,8 +1176,12 @@
         out.note = 'No decision at this move: the referee retired a seat that had no legal move.';
         return out;
       }
+      if (String(p.by).startsWith('walker')) {
+        out.note = 'No decision at this move: the referee moved the king of a player who has resigned.';
+        return out;
+      }
       const position = 'position startpos' + movesSuffix(base);
-      const st0 = ply >= 2 ? this.plies[ply - 2].status : null;        // the players still in when this move was decided
+      const st0 = ply >= 2 ? this.plies[ply - 2].status : null;
       const live = st0 ? [0, 1, 2, 3].filter(i => !st0.dead[i] && !st0.dkw[i]).length : 4;
       let release = null, proc = null;
       try {
@@ -1206,16 +1191,13 @@
           let res = this.experts_cache.get(ck);
           if (res === undefined && release === null) {
             release = await this.experts_lock.acquire();
-            res = this.experts_cache.get(ck);              // an earlier request may have answered it while this one waited
+            res = this.experts_cache.get(ck);
           }
           if (res === undefined) {
             if (proc === null) {
-              proc = new Proc(this, 'current-experts', ['ui_experts'], null);
+              proc = new Proc(this, 'current-experts', ENG.startArgv(ENG.EXPERTS), null, ENG.EXPERTS.file);
               this.experts_proc = proc;
             }
-            // 24 Dec 2026 (Nell saw Yellow's arrows missing): a Paranoid expert treats every opponent as playing against the mover, so its
-            // search branches far more and, at the window's budget, can stop before every player still in has a move in its line. It searches
-            // again with four times the positions until its finished depth covers one full round, or the page's 2,000,000 limit is reached.
             let budget = nodes;
             for (;;) {
               const lines = await proc.helper('analyze ' + key + ' ' + budget + ' ' + position, 600, SEARCH_ENDS);
@@ -1255,7 +1237,6 @@
       return out;
     }
 
-    // ---- the report and the flags ----
     _iso(seconds) { return new Date(seconds * 1000).toISOString(); }
 
     report() {
@@ -1277,12 +1258,10 @@
       try {
         const flags = JSON.parse(raw);
         if (Array.isArray(flags)) return { flags: flags, raw: raw };
-      } catch (e) { /* handled below */ }
+      } catch (e) {  }
       return { flags: [], raw: raw, unreadable: true };
     }
 
-    // The names of the copies kept aside: found by looking through the storage, and from the list _set_aside keeps
-    // (the Android file bridge cannot be looked through).
     _aside_index() {
       try {
         const list = JSON.parse(this.storage.getItem(ASIDE_KEY));
@@ -1301,19 +1280,18 @@
             if (typeof k === 'string' && (k.startsWith(GAME_KEY + '-unreadable-') || k.startsWith(FLAGS_KEY + '-unreadable-'))) names.add(k);
           }
         }
-      } catch (e) { /* storage cannot be looked through: the list has to do */ }
+      } catch (e) {  }
       for (const k of Array.from(names).sort()) {
         try {
           const text = st.getItem(k);
           if (typeof text === 'string') found.push({ key: k, characters: text.length });
-        } catch (e) { /* not readable now */ }
+        } catch (e) {  }
       }
       return found;
     }
 
-    _stamp() { return this._iso(this.timers.now()).slice(0, 19).replace(/[-:]/g, '') + 'Z'; }   // %Y%m%dT%H%M%SZ
+    _stamp() { return this._iso(this.timers.now()).slice(0, 19).replace(/[-:]/g, '') + 'Z'; }
 
-    // Keep text that could not be used under a new key instead of overwriting it. Returns the key.
     _set_aside(key, raw) {
       const stem = key + '-unreadable-' + this._stamp();
       let name = stem;
@@ -1322,18 +1300,17 @@
       if (this.storage.getItem(name) !== raw) throw new Error('the copy could not be read back');
       try {
         this.storage.setItem(ASIDE_KEY, JSON.stringify(this._aside_index().concat([name])));
-      } catch (e) { /* the copy itself is safe; only its entry in the list is missing */ }
+      } catch (e) {  }
       return name;
     }
 
-    // POST /api/flag: the record Python writes to table/flags/, kept in this tablet's storage instead.
     flag(data) {
       const s = clone(this.snapshot());
       const ply = own(data, 'ply') ? pyInt(data.ply) : s.plies.length;
       const at = ply ? pyIndex(s.plies, ply - 1) : null;
       const moves = this.tokens.slice(0, ply);
       const presets = {};
-      for (const k of MENU) presets[k] = clone(PRESETS[k]);   // public beta 3: the short engine menu
+      for (const k of MENU) presets[k] = clone(PRESETS[k]);
       const rec = { name: 'flag-' + this._stamp() + '-g' + s.game_id + '-ply' + ply + '.json',
                     note: Array.from(pyStr(getOr(data, 'note', ''))).slice(0, 4000).join(''), flagged_ply: ply, moves: moves,
                     position_after_flagged_ply: at ? at.fen4x : null,
@@ -1344,7 +1321,7 @@
       if (!this.storage) return { error: 'This copy has nowhere to keep flags.' };
       try {
         const have = this._read_flags();
-        if (have.unreadable) this._set_aside(FLAGS_KEY, have.raw);   // never overwrite flags that cannot be read
+        if (have.unreadable) this._set_aside(FLAGS_KEY, have.raw);
         const flags = have.flags.concat([rec]);
         this.storage.setItem(FLAGS_KEY, JSON.stringify(flags));
         return { saved: 'this tablet (flag ' + flags.length + '; included in Copy report)' };
@@ -1353,14 +1330,12 @@
       }
     }
 
-    // ---- persistence: the game is saved after every position change ----
     _save() {
       if (!this.persist || !this.storage) return;
       try {
         this.storage.setItem(GAME_KEY, JSON.stringify({ v: 1, game_id: this.game_id, tokens: this.tokens, plies: this.plies,
                                                         seats: this.seats, move_delay: this.move_delay }));
       } catch (e) {
-        // Said on every failed save, so the message stays for as long as the problem does. No _bump here: every caller bumps.
         this.notice = 'This tablet could not save the game (' + String(e && e.message || e) + '). You can keep playing, but closing the app would lose the game.';
       }
     }
@@ -1394,10 +1369,6 @@
       return saved;
     }
 
-    /* CurrentTable.restore, for the game this tablet saved: rebuild the referee from the tokens, sync-check, require
-       the rebuilt position to equal the last saved move's, come up paused. A saved game that cannot be used is kept
-       under another key and said so; it is never dropped. An engine that fails to answer is not the saved game's
-       fault: that error leaves the saved game where it is and stops the start-up instead. */
     async _restore_or_set_aside(raw) {
       let why = null;
       try {
@@ -1423,7 +1394,6 @@
         this.thinking = null;
         this.error = null;
         this.rejection = null;
-        // A saved game without moves is a new game: keep the new-game line, and its settings.
         if (tokens.length || reset) this.notice = (tokens.length ? 'Saved game loaded. All ' + tokens.length + ' earlier moves preserved. ' : 'New game. ') + this._play_on_hint() + reset;
         this._bump(true);
         return;
@@ -1436,10 +1406,14 @@
       let kept = null, problem = null;
       try { kept = this._set_aside(GAME_KEY, raw); } catch (e) { problem = String(e && e.message || e); }
       await this._reset_game();
-      if (kept !== null) {
+      let before = false;
+      try { before = this.storage !== null && this.storage.getItem(SEATS_MARK_KEY) !== SEATS_MARK; } catch (e) { before = false; }
+      if (kept !== null && before) {
+        this.notice = 'Your earlier game was played under the old rules (a checkmated player now leaves at once, as on chess.com), so it '
+                      + 'cannot go on. It is kept unchanged on this device as "' + kept + '", and a new game was started.';
+      } else if (kept !== null) {
         this.notice = 'The saved game could not be loaded (' + why + '). It is kept unchanged on this tablet as "' + kept + '", and a new game was started.';
       } else {
-        // The old text could not be copied aside, so it stays where it is and this run writes nothing over it.
         this.storage = null;
         this.notice = 'The saved game could not be loaded (' + why + ') and could not be copied aside (' + problem + '). It was left where it is, so nothing is being saved in this session.';
       }
@@ -1449,14 +1423,13 @@
     close() {
       this.running = false;
       for (const p of [this.seat_proc, this.experts_proc, this.referee, this.helper, this.preview_helper]) if (p) p.close();
+      this._close_kept(true);
       this._bump();
     }
   }
 
-  // ---------------------------------------------------------------- the routes (Handler)
   const json = (obj, status, text) => ({ status: status || 200, statusText: text || 'OK',
                                          headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }, body: JSON.stringify(obj) });
-  // Python writes a non-finite score as Infinity or NaN, which no page can read; keep that outcome instead of a silent null.
   const hasBadScore = view => Array.isArray(view.experts) && view.experts.some(x => Array.isArray(x.rows) && x.rows.some(r => !Number.isFinite(r.score)));
 
   function defaultTimers() {
@@ -1465,13 +1438,6 @@
              now: () => Date.now() / 1000, monotonic: () => (perf ? perf.now() : Date.now()) / 1000 };
   }
 
-  /* createBackend(options) -> { ready, table, handle, fetch, report, restart, close }
-     options.createProcess(name) -> { start(argv) -> Promise, line(text) -> Promise<string[]>, close() }   (required)
-     options.storage  -> localStorage-like object, or null for no persistence
-     options.timers   -> { setTimeout, clearTimeout, now() seconds since 1970, monotonic() seconds }
-     options.binaries -> { 'hornet2-current.wasm': sha256 } or an async function giving it
-     options.token    -> the X-Table-Token the page sends, or a function giving it
-     options.delay    -> seconds between automatic moves (0.6 as current_table.py) */
   function createBackend(options) {
     if (!options || typeof options.createProcess !== 'function') throw new Error('createBackend needs options.createProcess');
     const timers = Object.assign(defaultTimers(), options.timers || {});
@@ -1488,18 +1454,16 @@
         backend.start_error = e;
         throw e;
       });
-      backend.ready.catch(() => {});      // each request reports the failure; never an unhandled rejection
+      backend.ready.catch(() => {});
       return backend.ready;
     }
 
-    // Start again after a failed start (Python: the server is run again). A working table is left alone.
     backend.restart = () => (backend.start_error ? boot() : backend.ready);
 
     backend.close = () => { if (backend.table) backend.table.close(); };
 
     backend.report = () => backend.table.report();
 
-    // One request. Resolves with { status, statusText, headers, body }; rejects where the Python handler would have died.
     backend.handle = async function (method, url, headers, body) {
       const u = new URL(url, 'http://tablet.invalid');
       const path = u.pathname;
@@ -1527,7 +1491,6 @@
         if (path === '/api/report') return { status: 200, statusText: 'OK', headers: { 'Content-Type': 'text/plain; charset=utf-8' }, body: t.report() };
         return json({ error: 'not found' }, 404, 'Not Found');
       }
-      // Only this page may act: the token the page was served with.
       if (header('X-Table-Token') !== token()) return json({ error: 'forbidden' }, 403, 'Forbidden');
       let data;
       try { data = JSON.parse(body === undefined || body === null || body === '' ? '{}' : body); } catch (e) { return json({ error: 'bad json' }, 400, 'Bad Request'); }
@@ -1546,11 +1509,11 @@
         t.queue_intent('takeback', { ply: pyInt(getOr(data, 'ply', -1)), seq: pyInt(getOr(data, 'seq', -1)) });
       } else if (path === '/api/delay') {
         const seconds = pyFloat(getOr(data, 'seconds', 0));
-        t.queue_intent('delay', { seconds: Math.max(0, seconds < 10 ? seconds : 10) });     // max(0.0, min(10.0, x))
+        t.queue_intent('delay', { seconds: Math.max(0, seconds < 10 ? seconds : 10) });
       } else if (path === '/api/seats') {
         const seats = getOr(data, 'seats', null);
         const ok = Array.isArray(seats) && seats.length === 4 && seats.every(s => {
-          if (!(isDict(s) && ['human', 'engine', 'agent'].includes(s.controller) && typeof s.preset === 'string' && own(PRESETS, s.preset)
+          if (!(isDict(s) && ['human', 'engine', 'agent'].includes(s.controller) && typeof s.preset === 'string' && usablePreset(s.preset)
                 && typeof s.agent_cmd === 'string')) return false;
           const limit = pyFloat(getOr(s, 'agent_timeout', 0));
           return 0 < limit && limit <= 3600;
@@ -1578,7 +1541,6 @@
       return json({ ok: true });
     };
 
-    // fetch() for an /api/ request: a real Response, or the rejection a browser gives for a dropped connection.
     backend.fetch = async function (input, init) {
       init = init || {};
       const isRequest = input !== null && typeof input === 'object' && typeof input.url === 'string';
@@ -1600,44 +1562,53 @@
     return backend;
   }
 
-  // ---------------------------------------------------------------- browser installation
   function installInBrowser(win) {
     const doc = win.document;
     const scriptUrl = (doc.currentScript && doc.currentScript.src) || new URL('static/tablet-backend.js', doc.baseURI).href;
     const workerUrl = new URL('engine-worker.js', scriptUrl).href;
-    const wasmUrl = new URL(WASM_NAME, scriptUrl).href;
+    const fileUrl = key => new URL(ENG.FILES[key].file, scriptUrl).href;
     const serviceWorkerUrl = new URL('../sw.js', scriptUrl).href;
     const build = win.HORNET2_BUILD || {};
     const realFetch = win.fetch.bind(win);
     const realOpen = typeof win.open === 'function' ? win.open.bind(win) : null;
 
-    // The engine file is fetched, checked and compiled once; every worker gets the compiled module.
-    let engine = null, modulePostable = true;
-    function loadEngine() {
-      if (!engine) {
-        engine = (async () => {
+    const engines = new Map();
+    let modulePostable = true;
+    function loadEngine(key) {
+      key = key || 'new';
+      if (!engines.has(key)) {
+        const p = (async () => {
+          const rec = ENG.FILES[key];
+          if (!rec) throw new Error('no engine file is recorded as "' + key + '"');
+          if (!/^[0-9a-f]{64}$/.test(String(rec.wasm_sha256))) {
+            throw new Error('this copy was prepared before its engine file was built (engines.js still holds a placeholder)');
+          }
+          const listed = build.engine_files && build.engine_files[key];
+          if (listed && (listed.wasm_sha256 !== rec.wasm_sha256 || listed.file !== rec.file)) {
+            throw new Error('the build record and the engine records name different engine files');
+          }
           let bytes;
           try {
-            const r = await realFetch(wasmUrl);
+            const r = await realFetch(fileUrl(key));
             if (!r.ok) throw new Error('HTTP ' + r.status);
             bytes = await r.arrayBuffer();
           } catch (e) {
             throw new Error('the engine file could not be loaded (' + String(e && e.message || e) + ')');
           }
           const sha = sha256Hex(bytes);
-          if (typeof build.wasm_sha256 === 'string' && build.wasm_sha256 !== sha) {
-            throw new Error('the engine file is not the one this copy was built with (expected ' + build.wasm_sha256.slice(0, 12) + '\u2026, found ' + sha.slice(0, 12) + '\u2026)');
+          if (rec.wasm_sha256 !== sha) {
+            throw new Error('the engine file is not the one this copy was built with (expected ' + rec.wasm_sha256.slice(0, 12) + '\u2026, found ' + sha.slice(0, 12) + '\u2026)');
           }
           return { module: await win.WebAssembly.compile(bytes), bytes: bytes, sha: sha };
         })();
-        engine.catch(() => { engine = null; });           // a later try starts over
+        engines.set(key, p);
+        p.catch(() => { if (engines.get(key) === p) engines.delete(key); });
       }
-      return engine;
+      return engines.get(key);
     }
 
-    // One engine process = one Web Worker holding its own instance of the engine file (CONTRACT.md, worker protocol).
     class WorkerProcess {
-      constructor(name) { this.name = name; this.worker = null; this.pending = new Map(); this.seq = 0; this.gone = null; }
+      constructor(name, file) { this.name = name; this.file = file || 'new'; this.worker = null; this.pending = new Map(); this.seq = 0; this.gone = null; }
       _fail(error) {
         this.gone = error;
         for (const p of this.pending.values()) p.reject(error);
@@ -1652,7 +1623,7 @@
         });
       }
       async start(argv) {
-        const eng = await loadEngine();
+        const eng = await loadEngine(this.file);
         this.worker = new win.Worker(workerUrl, { name: this.name });
         this.worker.onmessage = ev => {
           const m = ev.data || {}, p = this.pending.get(m.id);
@@ -1665,7 +1636,7 @@
         if (modulePostable) {
           try { await this._post({ op: 'start', argv: argv, module: eng.module }); return; } catch (e) {
             if (!(e && e.name === 'DataCloneError')) throw e;
-            modulePostable = false;                        // this browser cannot post a compiled module: send the bytes
+            modulePostable = false;
           }
         }
         await this._post({ op: 'start', argv: argv, bytes: eng.bytes.slice(0) });
@@ -1680,7 +1651,7 @@
     function storage() {
       let local = null;
       try { local = win.localStorage || null; } catch (e) { local = null; }
-      if (!local) {                                        // localStorage can be missing or forbidden; say so instead of failing the page
+      if (!local) {
         const refuse = () => { throw new Error('storage is switched off for this page'); };
         local = { getItem: refuse, setItem: refuse, removeItem: refuse, key: refuse, length: 0 };
       }
@@ -1689,14 +1660,12 @@
     }
 
     const backend = createBackend({
-      createProcess: name => new WorkerProcess(name),
+      createProcess: (name, file) => new WorkerProcess(name, file),
       storage: storage(),
       token: () => win.TABLE_TOKEN,
-      // The engine build shown on the page: the hash recorded when the bundle was built (the loader has checked the
-      // file against it), or the file's own hash when the bundle carries no record.
       binaries: async () => {
         const out = {};
-        out[WASM_NAME] = typeof build.wasm_sha256 === 'string' ? build.wasm_sha256 : (await loadEngine()).sha;
+        for (const key of Object.keys(ENG.FILES)) out[ENG.FILES[key].file] = ENG.FILES[key].wasm_sha256;
         return out;
       },
     });
@@ -1706,7 +1675,6 @@
       return u.protocol === win.location.protocol && u.host === win.location.host && test(u.pathname);
     };
 
-    // ---- /api/... is answered here; everything else goes to the real fetch ----
     win.fetch = function (input, init) {
       let local = false;
       try {
@@ -1716,7 +1684,6 @@
       return local ? backend.fetch(input, init) : realFetch(input, init);
     };
 
-    // ---- small page furniture: built here, because the page files stay as they are ----
     const el = (tag, style, text) => {
       const e = doc.createElement(tag);
       if (style) e.style.cssText = style;
@@ -1737,21 +1704,19 @@
     async function copyText(text, area) {
       try {
         if (win.HornetAndroid && typeof win.HornetAndroid.copyText === 'function' && win.HornetAndroid.copyText(text) !== false) return true;
-      } catch (e) { /* try the next way */ }
+      } catch (e) {  }
       try {
         await win.navigator.clipboard.writeText(text);
         return true;
-      } catch (e) { /* try the next way */ }
+      } catch (e) {  }
       try {
         area.focus();
         area.select();
         if (doc.execCommand('copy')) return true;
-      } catch (e) { /* no way left */ }
+      } catch (e) {  }
       return false;
     }
 
-    // The page's own fallback for "Copy report" opens /api/report in a new tab. There is no such address here,
-    // so the report is shown over the page instead.
     function showReport() {
       const old = doc.getElementById('tablet-report');
       if (old) old.remove();
@@ -1777,7 +1742,6 @@
       box.append(head, area);
       doc.body.appendChild(box);
       close.focus();
-      // The Android app's own copy function is tried first, straight away; other ways need the Copy button's tap.
       try {
         if (win.HornetAndroid && typeof win.HornetAndroid.copyText === 'function') say(win.HornetAndroid.copyText(text) !== false);
         else status.textContent = 'Tap Copy, or select the text.';
@@ -1793,7 +1757,6 @@
       };
     }
 
-    // The page's help text links to the PC's Search Observer (/observer/...), which this copy does not carry.
     doc.addEventListener('click', ev => {
       const a = ev.target && ev.target.closest ? ev.target.closest('a[href]') : null;
       let dead = false;
@@ -1803,7 +1766,6 @@
       if (backend.table && !backend.start_error) backend.table.set_notice(MSG_OBSERVER);
     }, true);
 
-    // If the engine cannot start, say so (the page itself would only report a lost server).
     function watchStart() {
       backend.ready.then(() => {
         const old = doc.getElementById('tablet-start-problem');
@@ -1834,8 +1796,6 @@
     }
     watchStart();
 
-    // One small link to the engine self-test page (when the bundle carries it), at the end of the engine line of the
-    // Seats & settings tab. The page rewrites that line whenever it draws the tab, so the link is put back each time.
     if (Array.isArray(build.extra_files) && build.extra_files.includes('selftest.html')) {
       const selfTest = () => {
         const line = doc.getElementById('binaries');
@@ -1853,7 +1813,6 @@
       if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', selfTest); else selfTest();
     }
 
-    // Offline copy: only where a service worker makes sense (a web address over https; the Android app serves its own files).
     function offlineLine() {
       const sw = win.navigator.serviceWorker;
       if (!sw || !sw.controller || doc.getElementById('tablet-offline')) return;
@@ -1863,10 +1822,10 @@
       line.id = 'tablet-offline';
       brand.appendChild(line);
     }
-    if (false) {   // 4pchess.net: no offline copy or service worker on the website
+    if (false) {
       const sw = win.navigator.serviceWorker;
       const begin = () => {
-        sw.register(serviceWorkerUrl).catch(() => { /* no offline copy: the page still works while online */ });
+        sw.register(serviceWorkerUrl).catch(() => {  });
         sw.addEventListener('controllerchange', offlineLine);
         offlineLine();
       };
@@ -1879,7 +1838,8 @@
 
   return { createBackend: createBackend, installInBrowser: installInBrowser, EngineError: EngineError,
            PRESETS: PRESETS, DEFAULT_SEATS: DEFAULT_SEATS, EXPERTS: EXPERTS, DEVELOPMENT_BUILD: DEVELOPMENT_BUILD,
-           GAME_KEY: GAME_KEY, FLAGS_KEY: FLAGS_KEY, ASIDE_KEY: ASIDE_KEY, WASM_NAME: WASM_NAME, checkingSeats: checkingSeats, bridgedStorage: bridgedStorage,
+           GAME_KEY: GAME_KEY, FLAGS_KEY: FLAGS_KEY, ASIDE_KEY: ASIDE_KEY, SEATS_MARK_KEY: SEATS_MARK_KEY, SEATS_MARK: SEATS_MARK,
+           WASM_NAME: WASM_NAME, ENGINES: ENG, MENU: MENU, usablePreset: usablePreset, seatArgv: seatArgv, checkingSeats: checkingSeats, bridgedStorage: bridgedStorage,
            internals: { teacherTeams: teacherTeams, pySplit: pySplit, pyRepr: pyRepr, pyJsonDumps: pyJsonDumps, pyInt: pyInt, pyFloat: pyFloat, sha256Hex: sha256Hex,
                         parseStatus: parseStatus, parseBoard: parseBoard, parseInfo: parseInfo, parseLegal: parseLegal,
                         parseExpertRows: parseExpertRows, parseCurrentReply: parseCurrentReply, previewRootKey: previewRootKey,

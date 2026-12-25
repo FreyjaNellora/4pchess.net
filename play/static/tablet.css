@@ -37,6 +37,8 @@ body { padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) en
   .expert-help summary { padding: 13px 6px; }
   /* A text field under 16 px makes iOS zoom the page when it is tapped. */
   textarea, input[type=text], input[type=number], select { font-size: 16px; }
+  /* The "Reviews and ideas" link beside Copy report: as tall as the buttons next to it. */
+  #feedback-link { display: inline-flex; align-items: center; min-height: 44px; }
 }
 /* Public beta 3: the PC Table's "Stop the table server" button has no server to stop here. */
 #quit { display: none !important; }

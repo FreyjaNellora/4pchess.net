@@ -63,10 +63,13 @@
       beginner to advanced. The puzzles come from the Lichess puzzle database (free for anyone to use);
       the board loads from jsDelivr, and your streak and rating stay in your browser.</li>
     </ul>
-    <p>You can play around with the demo engine here on the website, download it through the
+    <p>You can play the engines here on the website, download the apps (an older beta) through the
     link to the GitHub page below, or wait for the proper engine.</p>
     <p>New to four-player chess? <a href="rules/">How four-player chess works</a>: the board, the turns,
     promotion, and how points are scored.</p>
+    <p>Played a game? <a href="feedback/">Reviews and ideas</a>: tell us what you think and what
+    would make Hornet better. That page shows how, step by step, even if you have never used
+    GitHub.</p>
     <p class="fine-print">No game review is offered for four-player chess at this time.</p>
   </section>
   <section class="card" id="download">
@@ -94,6 +97,27 @@
     <!-- One <li> per update, newest first, in this form:
          Engine: (name) · Update: (number) · Date &amp; Time: (date and time). -->
     <ol class="notice-list">
+      <li class="notice"><div>
+        <span><strong>Engine:</strong> Hornet new engine (four experts) ·
+        <strong>Update:</strong> 3.2.2, a website patch ·
+        <strong>Date &amp; Time:</strong> 25 December 2026</span>
+        <ul>
+          <li>The new engine is the default: one engine that listens to four experts and makes plans.
+          It gives its plans more weight than the engine before it.</li>
+          <li>We measured it in two matches of 300 games against the best engine we had before it
+          (never on this website, and not Engine 1), at the same thinking time per move. It took 59.6
+          and 63.2 of every 100 first places. Each engine had two of the four seats, so 50 would be level.</li>
+          <li>In those games it castled in 61 to 65 of every 100 seats it played (the engine before
+          it: 16 to 19), moved its king without castling in its first 15 moves in 7 to 11 (37 to 39),
+          and was knocked out in 52 to 53 (68 to 72).</li>
+          <li>In your browser it rounds a few maths results differently from our PC, so now and then it
+          picks a different move from the one the PC would.</li>
+          <li>Engine 1 plays in the style of this website's previous engine, with this patch's rule fixes.
+          It stays beside the new engine in <strong>Seats &amp; settings</strong>, so you can play both and compare.</li>
+          <li>A checkmated player is out at once, as on chess.com.</li>
+          <li>Everything still runs in your browser; nothing is sent anywhere.</li>
+        </ul>
+      </div></li>
       <li class="notice">
         <span><strong>Engine:</strong> Hornet demo (Engine 1) ·
         <strong>Update:</strong> 3.2 ·
@@ -151,7 +175,14 @@
       or <strong>Engine</strong>, pick an engine for each engine seat, press <strong>Apply seat
       settings</strong>, then <strong>Start</strong>. Take any seat and play — or set every seat
       to an engine and sit back and watch.</p>
-      <p>The engines:</p>
+      <p>The engines on this website (beta 3.2.2):</p>
+      <ul>
+        <li><strong>New engine:</strong> one engine that listens to four experts and makes plans.
+        The default.</li>
+        <li><strong>Engine 1:</strong> the previous engine, a single quick search, kept so you can
+        compare.</li>
+      </ul>
+      <p>The engines in the downloadable apps (beta 3):</p>
       <ul>
         <li><strong>Engine 1:</strong> a single search engine, quick to answer (about half a
         second a move on Android). The default.</li>
@@ -165,8 +196,8 @@
         <li><strong>Engine 5</strong> (Android): takes the best capture at once; an easy
         opponent.</li>
       </ul>
-      <p class="fine-print">The in-browser demo uses these numbers. The downloadable apps' own menus
-      still show their earlier labels; a later version will use these numbers.</p>
+      <p class="fine-print">The downloadable apps' own menus still show their earlier labels; a later
+      version will use these numbers.</p>
       <p>Rules and scoring follow chess.com's four-player free-for-all; see
       <a href="rules/">How four-player chess works</a>.</p>
 
@@ -190,13 +221,15 @@
       </ul>
 
       <h3>Report what you find</h3>
-      <p>This is a beta, so expect rough edges. Use the
-      <a href="#feedback">feedback</a> links below, or open an
-      <a href="https://github.com/FreyjaNellora/Hornet-Beta/issues">issue</a> for crashes,
-      illegal or impossible moves, rule or scoring mistakes, and moves that make no sense. Press
-      <strong>Copy report</strong> on the page and paste it into the issue;
+      <p>This is a beta, so expect rough edges. Tell us about crashes, illegal or impossible
+      moves, rule or scoring mistakes, and moves that make no sense: on the
+      <a href="feedback/">Reviews and ideas</a> page, choose <strong>Ask a question or report a
+      problem</strong>. If you already use GitHub, you can
+      <a href="https://github.com/FreyjaNellora/Hornet-Beta/issues">open a GitHub issue</a> instead.
+      Press <strong>Copy report</strong> on the page and paste it into your post;
       <strong>Flag this position</strong> saves the position to the <code>flags</code> folder,
-      which you can attach. Say which computer you used and what you expected to happen.</p>
+      which you can attach to your post (the Reviews and ideas page shows how). Say which computer
+      you used and what you expected to happen.</p>
     </div>
   </section>
 
@@ -207,6 +240,8 @@
     free-for-all.</p>
     <p>The current engines:</p>
     <ul>
+      <li><strong>New engine</strong> — one engine that listens to four experts and makes plans;
+      the default on this website.</li>
       <li><strong>Engine 1</strong> — a single fast search engine.</li>
       <li><strong>Engine 2</strong> — a team of specialist search experts whose moves
       are combined.</li>
@@ -215,8 +250,8 @@
     <p>A learning engine is in training. It will be offered once it has been tested and
     approved.</p>
     <p><strong>What to expect:</strong> Hornet is experimental and can make mistakes. It is free
-    and unlimited. There is no account, no ads and no tracking, and your games stay on your own
-    device.</p>
+    and unlimited. Playing needs no account, there are no ads and no tracking, and your games stay
+    on your own device.</p>
     <p><strong>The goals:</strong> a strong four-player engine whose decisions can be
     understood; learning how four-player play really works; and keeping players' data on their
     own devices.</p>
@@ -252,19 +287,29 @@
   </section>
 
   <section class="card" id="feedback">
-    <h2>Feedback</h2>
-    <p>Tell us what you think. Feedback goes through the project's GitHub page.</p>
+    <h2>Reviews and ideas</h2>
+    <p>Tell us what you think of Hornet and what would make it better. Reviews, ideas and
+    questions go on Hornet's public forum on GitHub. Anyone can read it; posting needs a free
+    GitHub account.</p>
+    <p class="feedback-cta"><a class="button-link" href="feedback/">Reviews and ideas: how to
+    post, step by step</a></p>
+    <p>Never used GitHub? Press that button first: it shows each step. Already have a GitHub
+    account? Go straight to one of these:</p>
     <ul class="feedback-links">
-      <li><a href="https://github.com/FreyjaNellora/Hornet-Beta/issues/new/choose">Report a
-      bug</a> — a crash, an illegal or impossible move, a rule or scoring mistake, or a move that
-      makes no sense.</li>
-      <li><a href="https://github.com/FreyjaNellora/Hornet-Beta/issues/new/choose">Make a
-      suggestion</a> — something you would like Hornet to do.</li>
-      <li><a href="https://github.com/FreyjaNellora/Hornet-Beta/issues/new/choose">General
-      feedback or a review</a> — what you liked, what you did not, how it played.</li>
+      <li><a href="https://github.com/FreyjaNellora/Hornet-Beta/discussions/new?category=general">Write
+      a review</a> — what you liked, what you did not, how it played.</li>
+      <li><a href="https://github.com/FreyjaNellora/Hornet-Beta/discussions/new?category=ideas">Share
+      an idea</a> — something that would make Hornet better.</li>
+      <li><a href="https://github.com/FreyjaNellora/Hornet-Beta/discussions/new?category=q-a">Ask a
+      question or report a problem</a> — a crash, an illegal or impossible move, a rule or scoring
+      mistake, or a move that makes no sense.</li>
     </ul>
+    <p><a href="https://github.com/FreyjaNellora/Hornet-Beta/discussions">Read what others
+    wrote</a>: no account needed.</p>
     <p class="fine-print">Everything posted on GitHub is public. Do not include your name,
-    email or anything else personal.</p>
+    email or anything else personal. If you already use GitHub, you can also
+    <a href="https://github.com/FreyjaNellora/Hornet-Beta/issues/new/choose">report a bug as a
+    GitHub issue</a>.</p>
   </section>
 
   <section class="card consent-box" id="choices">
@@ -310,8 +355,10 @@
 </main>
 
 <footer class="page-footer">
-  <p>4pchess.net · Hornet — free and unlimited. No account, no ads, no tracking. Games stay on your
-  device.</p>
+  <p>4pchess.net · Hornet — free and unlimited. Playing needs no account; no ads, no tracking. Games
+  stay on your device.</p>
+  <p class="footer-links"><a href="feedback/">Reviews and ideas</a> ·
+  <a href="rules/">How four-player chess works</a></p>
 </footer>
 
 </body>

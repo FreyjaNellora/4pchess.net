@@ -23,22 +23,24 @@
 <link rel="icon" href="../favicon-192.png" type="image/png" sizes="192x192">
 <link rel="icon" href="../favicon.svg" type="image/svg+xml">
 <meta name="theme-color" content="#0b1321">
-<link rel="stylesheet" href="static/app.css?v=20261213">
-<link rel="stylesheet" href="static/review-layout.css?v=20261213">
-<link rel="stylesheet" href="static/tablet.css?v=20261213">
+<link rel="stylesheet" href="static/app.css?v=322">
+<link rel="stylesheet" href="static/review-layout.css?v=322">
+<link rel="stylesheet" href="static/tablet.css?v=322">
 </head>
 <body>
 <header class="topbar">
-  <div class="brand"><small>BETA 3.2 · FOUR-PLAYER CHESS</small><h1><a href="../" style="color:inherit;text-decoration:none">Hornet</a> · demo</h1></div>
+  <div class="brand"><small>BETA 3.2.2 · FOUR-PLAYER CHESS</small><h1><a href="../" style="color:inherit;text-decoration:none">Hornet</a> · demo</h1></div>
   <div id="state" class="state" role="status">Connecting…</div>
   <div class="controls">
     <button id="run" class="primary" disabled>Start</button>
     <button id="step" disabled title="Play exactly one move, then pause">Step one move</button>
     <button id="newgame" disabled>New game</button>
     <button id="report" title="Copy a plain-text report of the game state">Copy report</button>
+    <a id="feedback-link" href="../feedback/" style="align-self:center;padding:6px 0;font-size:14px;color:var(--accent)">Reviews and ideas</a>
   </div>
 </header>
 <div id="banner" class="banner" hidden></div>
+<div id="sr-status" role="status" style="position:absolute;width:1px;height:1px;margin:-1px;padding:0;border:0;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap"></div>
 <main class="layout">
   <section class="board-col">
     <div class="board-wrap"><svg id="board" viewBox="-0.7 -0.2 14.9 14.9" role="img" aria-label="Four-player chess board"></svg></div>
@@ -97,10 +99,11 @@
   </aside>
 </main>
 <script>window.TABLE_TOKEN = "tablet";</script>
-<script src="static/build-info.js"></script>
-<script src="static/tablet-backend.js"></script>
-<script src="static/pieces.js?v=20261213"></script>
-<script src="static/app.js?v=20261224b"></script>
-<script src="static/review-layout.js"></script>
+<script src="static/build-info.js?v=322"></script>
+<script src="static/engines.js?v=322"></script>
+<script src="static/tablet-backend.js?v=322"></script>
+<script src="static/pieces.js?v=322"></script>
+<script src="static/app.js?v=322"></script>
+<script src="static/review-layout.js?v=322"></script>
 </body>
 </html>

@@ -255,3 +255,15 @@ html:not([data-js]) .theme-toggle { display: none; }
 .rules-table { border-collapse: collapse; margin: 0.5rem 0 1rem; width: 100%; max-width: 32rem; }
 .rules-table th, .rules-table td { text-align: left; padding: 0.35rem 0.6rem; border-bottom: 1px solid var(--border, rgba(127,127,127,0.3)); }
 .rules-table td:last-child, .rules-table th:last-child { text-align: right; white-space: nowrap; }
+
+/* ---- reviews and ideas (feedback/) ---- */
+.card ul.feedback-actions { list-style: none; margin: 0.9rem 0; padding: 0; display: grid; gap: 1rem; }
+.card .feedback-actions li { margin: 0; }
+.feedback-action { display: block; padding: 0.85rem 1.1rem; font-size: 1.08rem; text-align: center; }
+.feedback-action-read { background: var(--surface); color: var(--accent); border: 2px solid var(--accent); }
+.feedback-note { display: block; margin-top: 0.3rem; color: var(--muted); }
+.feedback-cta { margin: 0.7rem 0; }
+.feedback-page h3 { margin: 1.2rem 0 0.35rem; font-size: 1.08rem; }
+.feedback-page .steps li { margin: 0.5rem 0; }
+.feedback-page .steps .button-link { margin: 0.2rem 0; }
+.page-footer .footer-links { margin-top: 0.4rem; }

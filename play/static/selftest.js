@@ -1,18 +1,19 @@
-// Tablet self-test: replays fixed-work commands through the on-device engine and compares every
-// output line with what the PC's own engine binaries printed. Elapsed-time fields and the `evals` counter are masked
-// (the tablet build uses a smaller cache, which changes that counter and nothing else).
 (async function () {
   const $ = id => document.getElementById(id);
   const log = (html, cls) => { const d = document.createElement('div'); if (cls) d.className = cls; d.innerHTML = html; $('out').appendChild(d); return d; };
-  const mask = t => t.split('\n').map(l => l.replace(/\b(ms|choose_ms|elapsed_ms|nps|ms_wall) -?\d+(\.\d+)?/g, '$1 #').replace(/\bevals \d+/g, 'evals #').replace(/"millis":\d+/g, '"millis":#'));   // public beta 3: the team records' times
+  const mask = t => t.split('\n').map(l => l.replace(/\b(ms|choose_ms|elapsed_ms|nps|ms_wall)([ =])-?\d+(\.\d+)?/g, '$1$2#').replace(/\bevals([ =])\d+/g, 'evals$1#').replace(/"millis":\d+/g, '"millis":#'));
   let data, module;
   try {
-    data = await (await fetch('static/selftest-data.json', { cache: 'no-store' })).json();
-    const bytes = await (await fetch('static/hornet2-current.wasm', { cache: 'no-store' })).arrayBuffer();
+    const rec = window.HORNET2_ENGINES && window.HORNET2_ENGINES.FILES.new;
+    if (!rec) throw new Error('engines.js is missing');
+    if (!/^[0-9a-f]{64}$/.test(String(rec.wasm_sha256))) throw new Error('this copy was prepared before its engine file was built');
+    data = await (await fetch('static/selftest-data-new.json', { cache: 'no-store' })).json();
+    const bytes = await (await fetch('static/' + rec.file, { cache: 'no-store' })).arrayBuffer();
     module = await WebAssembly.compile(bytes);
     if (crypto && crypto.subtle) {
       const h = [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))].map(b => b.toString(16).padStart(2, '0')).join('');
-      log('Engine file: ' + (h === data.wasm_sha256 ? 'the checked build (' + h.slice(0, 12) + '…)' : '<b>NOT the checked build</b> ' + h.slice(0, 12)), h === data.wasm_sha256 ? 'ok' : 'bad');
+      const good = h === rec.wasm_sha256 && h === data.wasm_sha256;
+      log('Engine file: ' + (good ? 'the checked build (' + h.slice(0, 12) + '…)' : '<b>NOT the checked build</b> ' + h.slice(0, 12)), good ? 'ok' : 'bad');
     }
   } catch (e) { log('Could not load the engine or the test data: ' + e, 'bad'); return; }
   function proc(argv) {
@@ -48,7 +49,7 @@
   const s = data.speed, row = log('… ' + s.name);
   try {
     const out = await run(s);
-    const info = out.split('\n').find(l => l.startsWith('info ')) || '';
+    const info = out.split('\n').find(l => l.startsWith(s.info_prefix || 'info ')) || '';
     const g = k => Number((info.match(new RegExp('\\b' + k + ' (\\S+)')) || [])[1]);
     const same = mask(out).join('\n') === mask(s.reference).join('\n');
     const pct = Math.round(100 * s.pc_native.ms / g('ms'));

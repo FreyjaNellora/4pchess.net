@@ -115,7 +115,8 @@
       </tbody>
     </table>
     <p class="fine-print">Stalemate also scores, but the official wording leaves who receives what partly
-    open. See the notes at the bottom.</p>
+    open. In real games chess.com pays two of the numbers above differently (two kings in check, and a
+    draw); see the notes at the bottom.</p>
   </section>
 
   <section class="card">
@@ -124,7 +125,8 @@
       <li>The game ends when <strong>three players are out</strong>, or when it is <strong>drawn</strong>.</li>
       <li>A game is drawn by <strong>threefold repetition</strong>, by the <strong>50-move rule</strong>
       (no capture and no pawn move for 50 moves by each player still in), or when no one can checkmate any
-      more. Every player still in receives 10 points.</li>
+      more. Every player still in scores: 10 each when two are left, more with three or four (see the
+      notes below).</li>
       <li>When only two players are left, a player who leads by <strong>more than 20 points</strong> can
       claim the win.</li>
       <li><strong>The highest score wins.</strong> A player knocked out early can still win if their score
@@ -141,9 +143,16 @@
       moves.</li>
       <li><strong>Capturing a king that is already out</strong> (mated and grey) scores 0; capturing a
       walking king scores 20.</li>
-      <li><strong>The current demo is behind on two draw rules.</strong> It still counts the 50-move rule as
-      200 single moves, and it does not yet call a draw when no one can checkmate any more. The next engine
-      update brings both in line with the rules above.</li>
+      <li><strong>Checking two kings with one move</strong> pays 1 point, whatever the piece: that is what
+      chess.com's own final scores show, although its help page says 5 (1 for a queen).</li>
+      <li><strong>A draw</strong> pays 20 points for every king still in the game but one, shared by the
+      players still in: 10 each when two are left, 13 each with three, 15 each with four. A walking king
+      counts but gets nothing. chess.com's own final scores show this; its help page says 10 each.</li>
+      <li><strong>A walking king that is not in check and has no safe square</strong> leaves the board, and
+      its 20 points are shared by the players still in.</li>
+      <li><strong>Since the website patch 3.2.2</strong> (25 December 2026), the demo follows both draw rules
+      above (50 moves by each player still in, and a draw when no one can checkmate any more) and pays as
+      these notes say. A checkmated player is out at once.</li>
       <li>For the official wording, see chess.com's own rules for four-player chess.</li>
     </ul>
   </section>

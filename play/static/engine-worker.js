@@ -1,24 +1,11 @@
-/* Hornet2 engine worker. One Web Worker = one engine "process": it holds its own instance
-   of hornet2-current.wasm and answers the worker protocol of CONTRACT.md.
-
-   page -> worker  { id, op: 'start', argv: [...], module }   module: a compiled WebAssembly.Module
-                   (or `bytes`: ArrayBuffer, where a module cannot be posted)
-                   reply { id, ok: true } or { id, error }
-   page -> worker  { id, op: 'line', line }
-                   reply { id, lines: [...] } or { id, error }
-
-   The worker never fetches anything. A trap (the engine crashed) is reported as { id, error }; the instance is
-   then dropped and every later request gets the same error, so the page discards the worker. */
 'use strict';
 (function () {
-  var exp = null;            // the instance's exports once started
-  var failed = null;         // why this process can no longer answer
+  var exp = null;
+  var failed = null;
   var begun = false;
   var enc = new TextEncoder(), dec = new TextDecoder();
   var queue = Promise.resolve();
 
-  // h_start / h_line take UTF-8 text and return the length of the reply text, which h_output() points at.
-  // The view on memory is made after the call: memory may have grown, which replaces the buffer.
   function call(fn, text) {
     var bytes = enc.encode(text);
     var ptr = exp.h_alloc(bytes.length);
@@ -43,7 +30,7 @@
     if (!Array.isArray(m.argv) || !m.argv.length) throw new Error('no program named');
     var imports = { hornet: { monotonic_ms: function () { return performance.now(); } } };
     var ready = m.module
-      ? WebAssembly.instantiate(m.module, imports)                                   // a Module gives the Instance
+      ? WebAssembly.instantiate(m.module, imports)
       : WebAssembly.instantiate(m.bytes, imports).then(function (r) { return r.instance; });
     return ready.then(function (instance) {
       exp = instance.exports;
@@ -70,7 +57,6 @@
 
   self.onmessage = function (ev) {
     var m = ev.data || {};
-    // Requests are answered strictly in the order they arrive (start is asynchronous).
     queue = queue.then(function () {
       if (m.op === 'start') return start(m).then(function () { self.postMessage({ id: m.id, ok: true }); });
       if (m.op === 'line') { self.postMessage({ id: m.id, lines: line(m) }); return undefined; }

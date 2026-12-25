@@ -1,8 +1,3 @@
-// Hornet2 table page. It renders only what the server's referee engine reports, and every action is a
-// request the server may refuse. Nothing here moves a piece on its own: a human move is sent with the
-// snapshot number it was made on and appears only after the referee accepts it.
-// The main board shows what was decided. The expert windows below show, for the move being viewed, what
-// each expert weighed for that player: its own board and a menu of its candidate lines.
 'use strict';
 const $ = id => document.getElementById(id);
 const SEATS = ['R', 'B', 'Y', 'G'];
@@ -13,23 +8,23 @@ const GLYPH = { K: '♚', Q: '♛', R: '♜', B: '♝', N: '♞', P: '♟' };
 const PIECE = { P: 'pawn', N: 'knight', B: 'bishop', R: 'rook', Q: 'queen', K: 'king' };
 const SVGNS = 'http://www.w3.org/2000/svg';
 
-let snap = null;          // latest server snapshot
-let viewPly = null;       // null = live; otherwise the number of plies shown
-let selected = null;      // selected square while choosing a move
-let pending = false;      // a move request is in flight; no second one until the snapshot changes
+let snap = null;
+let viewPly = null;
+let selected = null;
+let pending = false;
 let lastRejectionAt = 0;
 let tab = 'moves';
-let seatDraft = null;     // seat form edits not yet applied
-let xview = null;         // expert analysis on screen: {key, data}
-let xwant = null;         // the analysis the page wants: {key, game_id, ply, nodes}
+let seatDraft = null;
+let xview = null;
+let xwant = null;
 let xtimer = null;
-const xcache = new Map(); // key -> server reply
-const xsel = {};          // expert key -> {row, steps, i, timer}
-const xrequests = {};     // one preview generation per expert; stale row replies cannot replace it
-let focusSq = null;       // linked piece focus: a square of the mover's piece; every window shows ITS candidates for it
+const xcache = new Map();
+const xsel = {};
+const xrequests = {};
+let focusSq = null;
 const store = {
   get(k, d) { try { return localStorage.getItem(k) ?? d; } catch { return d; } },
-  set(k, v) { try { localStorage.setItem(k, v); } catch { /* storage unavailable: keep the default */ } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch {  } },
 };
 let viewFrom = store.get('hornet2-table-view', 'R');
 
@@ -39,7 +34,6 @@ async function post(path, body) {
   return r.json();
 }
 
-// ---- long-poll: the page always shows the newest snapshot, and reconnects if the server restarts ----
 async function poll() {
   let rev = -1, failures = 0;
   for (;;) {
@@ -64,13 +58,12 @@ function apply(s) {
   if (positionChanged) { selected = null; pending = false; $('promo').hidden = true; }
   if (s.rejection && s.rejection.at !== lastRejectionAt) { lastRejectionAt = s.rejection.at; pending = false; }
   if (viewPly !== null && viewPly > s.plies.length) viewPly = null;
-  if (positionChanged && snap && s.game_id === snap.game_id && s.plies.length < snap.plies.length) xcache.clear();  // takeback
+  if (positionChanged && snap && s.game_id === snap.game_id && s.plies.length < snap.plies.length) xcache.clear();
   snap = s;
   if (!seatDraft) seatDraft = JSON.parse(JSON.stringify(s.seats));
   render();
 }
 
-// ---- board geometry: each seat can sit at the bottom ----
 function toXY(f, r) {
   switch (viewFrom) {
     case 'B': return [13 - r, 13 - f];
@@ -98,7 +91,6 @@ function el(name, attrs, parent, text) {
 }
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
-// Draw squares, coordinates and pieces; returns the board array. Shared by the main board and every expert window.
 function paintBoard(svg, fen4x, status, last, selectedSq) {
   svg.replaceChildren();
   const board = boardFrom(fen4x);
@@ -122,7 +114,7 @@ function paintBoard(svg, fen4x, status, last, selectedSq) {
     const [x, y] = toXY(f, r), owner = code[0], type = code.slice(1).replace(/^~/, '');
     const seatDead = SEATS.includes(owner.toUpperCase()) && dead[SEATS.indexOf(owner.toUpperCase())];
     const g = el('g', { class: 'piece' }, svg);
-    if (window.HORNET_PIECES && window.HORNET_PIECES.has(type[0])) {      // pieces.js: the drawn set, in the seat's colour
+    if (window.HORNET_PIECES && window.HORNET_PIECES.has(type[0])) {
       el('use', { href: `#pc-${seatDead || !COLOR[owner] ? 'x' : owner}${type[0]}`, x: x + 0.01, y: y + 0.01, width: 0.98, height: 0.98 }, g);
     } else {
       el('circle', { cx: x + 0.5, cy: y + 0.5, r: 0.4, fill: seatDead ? 'var(--grey)' : (COLOR[owner] || 'var(--grey)'), stroke: '#0b1321', 'stroke-width': 0.05 }, g);
@@ -133,7 +125,6 @@ function paintBoard(svg, fen4x, status, last, selectedSq) {
   return board;
 }
 
-// Numbered arrows for the steps of a line after step `from`, in the colour of the seat that would move.
 function drawArrows(svg, steps, from, idPrefix) {
   const defs = el('defs', {}, svg);
   for (const [seat, c] of Object.entries(HEX)) {
@@ -197,7 +188,6 @@ function renderBoard() {
 function clickSquare(name, tokens) {
   if (tokens && selected) {
     if (tokens.length === 1) return sendMove(tokens[0]);
-    // Several tokens for one square (a promotion choice): pick below the board, never over it.
     const box = $('promo');
     box.replaceChildren(document.createTextNode('Promote to: '));
     for (const t of tokens) {
@@ -219,7 +209,6 @@ async function sendMove(token) {
   selected = null;
   render();
   await post('/api/move', { token, seq: snap.seq });
-  // The board changes only when the referee's snapshot arrives; a refusal shows in the banner.
 }
 
 function seatLabel(i) {
@@ -229,7 +218,6 @@ function seatLabel(i) {
   return 'Engine: ' + (snap.presets[s.preset] || s.preset);
 }
 
-// A rotation is one turn for every seat still playing: Red, Blue, Yellow, Green. Move N = rotation N (chess.com style).
 function rotations() {
   const rows = [];
   let cur = null, prev = 4;
@@ -241,7 +229,6 @@ function rotations() {
   }
   return rows;
 }
-// The rotation number of every ply ("Yellow's move 2" = Yellow's cell in rotation 2).
 function seatMoveNumbers() {
   const out = [];
   let n = 0, prev = 4;
@@ -273,9 +260,11 @@ function renderScore() {
   });
 }
 
+const wire = t => (t !== 'R' && t !== '\u2014' && /R$/.test(t) && !/=R$/.test(t)) ? t.slice(0, -1) + ' + resigns' : t;
+const tokenText = t => (t === '—' ? 'retired' : t === 'R' ? 'resigns' : t === 'S' ? 'king taken off' : wire(t));
 function describe(p) {
   if (p.token === '—') return p.notes.join('; ');
-  let t = p.token === 'R' ? 'resigns' : p.token;
+  let t = tokenText(p.token);
   if (p.capture) t += ` takes ${NAME[p.capture.owner]} ${PIECE[p.capture.piece[0]] || p.capture.piece}`;
   return t;
 }
@@ -297,7 +286,7 @@ function renderMoves() {
       if (!p) { td.className = 'empty'; td.textContent = '·'; tr.appendChild(td); return; }
       const gain = p.delta[i];
       td.className = 'mv' + (p.n === shown ? ' viewed' : '');
-      const text = p.token === '—' ? 'retired' : p.token === 'R' ? 'resigns' : p.token;
+      const text = tokenText(p.token);
       td.innerHTML = esc(text) + (p.capture ? `<span class="cap">×${GLYPH[p.capture.piece[0]] || ''}</span>` : '') +
         (gain ? `<sup class="${gain > 0 ? 'gain' : 'loss'}">${gain > 0 ? '+' : ''}${gain}</sup>` : '');
       td.title = `${NAME[p.mover]} move ${row.n}: ${describe(p)} (${p.by})${gain ? `, ${gain > 0 ? '+' : ''}${gain} points` : ''}. Click to see the position and what the experts weighed.`;
@@ -332,7 +321,6 @@ function renderPoints() {
     });
     const row = document.createElement('div');
     row.className = 'prow';
-    // A retired seat has no move to show: say why it is out instead of leaving "Red :" with nothing after it.
     const what = p.token === '—' ? '(out: no legal move)' : esc(p.token);
     row.innerHTML = `<b>${p.n}.</b> ${NAME[p.mover]} ${what}: ${parts.join(', ')}${p.notes.length ? ' · ' + esc(p.notes.join('; ')) : ''}
       <span class="small">totals ${p.points.join(' / ')}</span>`;
@@ -341,7 +329,6 @@ function renderPoints() {
   if (!any) box.innerHTML = '<p class="hint">No points scored yet.</p>';
 }
 
-// ---- expert windows: what each expert weighed for the decision at the viewed move ----
 function wantedExperts() {
   const ply = viewPly === null ? snap.plies.length : viewPly;
   const nodes = Number($('xnodes').value);
@@ -359,7 +346,6 @@ function scheduleExperts() {
   if (w.ply === 0) { xview = null; renderExperts(); return; }
   if (xcache.has(w.key)) { xview = { key: w.key, data: xcache.get(w.key) }; renderExperts(); return; }
   renderExperts(true);
-  // While the game runs live, wait for the latest move to settle before analysing it.
   const live = viewPly === null && !snap.paused && snap.waiting_for !== 'human';
   xtimer = setTimeout(() => fetchExperts(w), live ? 1500 : 150);
 }
@@ -370,7 +356,7 @@ async function fetchExperts(w) {
   try { data = await post('/api/experts', { ply: w.ply, nodes: w.nodes }); }
   catch { data = { error: 'The table server did not answer.' }; }
   if (!data.error) xcache.set(w.key, data);
-  if (!xwant || xwant.key !== w.key) return;   // the user moved on: a stale reply is dropped, never shown
+  if (!xwant || xwant.key !== w.key) return;
   xview = { key: w.key, data };
   renderExperts();
 }
@@ -386,7 +372,7 @@ function renderExperts(loading) {
   const ply = xwant ? xwant.ply : snap.plies.length;
   const p = snap.plies[ply - 1];
   const num = seatMoveNumbers()[ply - 1];
-  $('expertstitle').innerHTML = `What the experts weighed for <span style="color:${HEX[p.mover]}">${NAME[p.mover]}</span>'s move ${num} <span class="hint">(${esc(p.token === '—' ? 'retired' : p.token)} was played)</span>`;
+  $('expertstitle').innerHTML = `What the experts weighed for <span style="color:${HEX[p.mover]}">${NAME[p.mover]}</span>'s move ${num} <span class="hint">(${esc(tokenText(p.token))} was played)</span>`;
   if (loading || !xview || xview.key !== (xwant && xwant.key)) {
     $('expertsnote').textContent = `Analysing the position ${NAME[p.mover]} faced… (each expert searches it on its own)`;
     return;
@@ -394,7 +380,7 @@ function renderExperts(loading) {
   const d = xview.data;
   if (d.error) { $('expertsnote').textContent = d.error; box.replaceChildren(); return; }
   if (d.note) { $('expertsnote').textContent = d.note; box.replaceChildren(); return; }
-  $('expertsnote').innerHTML = `The main board shows what was decided: <b>${esc(d.played === 'R' ? 'resign' : d.played)}</b>, chosen by ${esc(d.by)}. ` +
+  $('expertsnote').innerHTML = `The main board shows what was decided: <b>${esc(d.played === 'R' ? 'resign' : tokenText(d.played))}</b>, chosen by ${esc(d.by)}. ` +
     `Each window below is one expert's own search of the position ${NAME[p.mover]} faced before that move. ` +
     (focusSq ? `<b>Piece focus: ${esc(focusSq)}</b> <button id="clearfocus">Clear piece focus</button>`
              : `Click one of ${NAME[p.mover]}'s pieces on any expert board to see what every expert considered for that piece.`);
@@ -427,7 +413,7 @@ function renderExperts(loading) {
       verdict += `<br><span class="muted">Why its pick is ${at >= 0 ? 'number ' + (at + 1) : 'not'} in the menu: the menu is its last finished depth${inf.depth ? ' (' + esc(inf.depth) + ')' : ''}. ` +
         `The engine can keep a move it found in a deeper search it started but did not finish, and rows after the first can be bounds rather than exact scores.</span>`;
     }
-    if (x.raised) {                                   // 24 Dec 2026: Paranoid experts get more positions so that every player still in has a move in their line
+    if (x.raised) {
       const fmt = n => Number(n).toLocaleString('en-US'), short = inf.depth && parseInt(inf.depth, 10) < x.raised.live;
       verdict += `<br><span class="muted">Given ${fmt(x.raised.to)} positions instead of ${fmt(x.raised.from)}: this expert's search branches much more, so it searched again ` +
         (short ? `but even then it did not reach every player still in.</span>` : `until every player still in had a move in its line.</span>`);
@@ -506,7 +492,6 @@ function drawX(key, win) {
   const cur = st.steps[st.i];
   paintBoard(svg, cur.fen4x, cur.status, st.i ? cur : null, st.i === 0 ? focusSq : null);
   if (st.i === 0 && focusSq) {
-    // Linked piece focus: this expert's own candidate first moves for the focused piece, as numbered dashed arrows.
     const steps = [{}].concat((win._rows || []).filter(r => r.frm === focusSq).map(r => ({ frm: r.frm, to: r.to, tok: r.tok, mover: win.dataset.mover })));
     drawArrows(svg, steps, 0, 'xf' + key.replace(/[^a-z]/g, '') + '-');
   } else {
@@ -521,7 +506,6 @@ function drawX(key, win) {
     : `step ${st.i} of ${n}: ${action} (reported, not played)${st.stopped ? ' · ' + st.stopped : ''}`;
   win.querySelector('[data-a=play]').textContent = st.timer ? 'Stop' : 'Play line';
 }
-// Clicking one of the mover's pieces on any expert board focuses that piece in every expert window.
 function addFocusTargets(svg, fen4x, mover) {
   const board = boardFrom(fen4x);
   for (let f = 0; f < 14; f++) for (let r = 0; r < 14; r++) {
@@ -556,7 +540,7 @@ function playX(key, win) {
 
 function renderSeats(force) {
   const form = $('seatform');
-  if (!force && form.contains(document.activeElement)) return;   // do not rebuild the form while it is being edited
+  if (!force && form.contains(document.activeElement)) return;
   form.replaceChildren();
   const presetOpts = Object.entries(snap.presets).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join('');
   seatDraft.forEach((s, i) => {
@@ -581,7 +565,7 @@ function renderSeats(force) {
   presets.querySelectorAll('[data-p]').forEach(b => b.onclick = async () => {
     seatDraft.forEach((s, i) => { s.controller = b.dataset.p === 'watch' ? 'engine' : b.dataset.p === 'all' ? 'human' : (i === 0 ? 'human' : 'engine'); });
     renderSeats(true);
-    await post('/api/seats', { seats: seatDraft });   // a preset is a whole choice, so it applies at once (24 Dec 2026: "Engines only" waited for Apply and the game never started)
+    await post('/api/seats', { seats: seatDraft });
   });
   form.appendChild(presets);
   $('applyseats').onclick = async () => { await post('/api/seats', { seats: seatDraft }); };
@@ -591,7 +575,6 @@ function renderSeats(force) {
     ` · position checks passed: ${snap.desync_checks}`;
 }
 function markDraft() {
-  // Unapplied edits are flagged so the form never looks like the live seating when it is not.
   const changed = JSON.stringify(seatDraft) !== JSON.stringify(snap.seats);
   $('applyseats').textContent = changed ? 'Apply seat settings (not applied yet)' : 'Seat settings applied';
   $('applyseats').disabled = !changed;
@@ -602,7 +585,7 @@ function renderSeatsVisibility(d, s) {
   d.querySelector('.agentrow').style.display = s.controller === 'agent' ? '' : 'none';
 }
 
-let bannerDismissed = null;   // a floating notice or warning that was tapped away stays away until its text changes
+let bannerDismissed = null;
 function showBanner(text, kind) {
   const b = $('banner');
   b.hidden = !text || ((kind === 'notice' || kind === 'warn') && text === bannerDismissed);
@@ -620,7 +603,7 @@ function renderState() {
   else if (snap.waiting_for === 'human') text = `<b>${NAME[st.side]}</b> to move: your turn${humanTurn() ? '' : ' (return to the live game to move)'}`;
   else if (snap.paused) text = `<b>Paused.</b> ${NAME[st.side]} is next.`;
   else text = `${NAME[st.side]} to move`;
-  $('state').innerHTML = '<span>' + text + '</span>';   // one flex item, so the text wraps and centres in its two lines
+  $('state').innerHTML = '<span>' + text + '</span>';
   $('state').title = $('state').textContent;
   const runBtn = $('run');
   runBtn.disabled = over || !!snap.error;
@@ -662,12 +645,10 @@ function render() {
   if (tab === 'seats') { renderSeats(); if ($('applyseats')) markDraft(); }
 }
 
-// ---- controls ----
 $('banner').onclick = () => {
   const b = $('banner');
   if (b.classList.contains('notice') || b.classList.contains('warn')) { bannerDismissed = b.textContent; b.hidden = true; }
 };
-// Seat edits not applied yet go in before the game moves on: Start, one step or a new game after choosing seats means "with these seats".
 const seatsPending = () => !!(seatDraft && snap && JSON.stringify(seatDraft) !== JSON.stringify(snap.seats));
 const applyPendingSeats = async () => { if (seatsPending()) await post('/api/seats', { seats: seatDraft }); };
 $('run').onclick = async () => { const resume = snap.paused; if (resume) await applyPendingSeats(); post(resume ? '/api/resume' : '/api/pause'); };
@@ -680,7 +661,9 @@ $('newgame').onclick = async () => {
 $('report').onclick = async () => {
   const text = await (await fetch('/api/report', { cache: 'no-store' })).text();
   try { await navigator.clipboard.writeText(text); showBanner('Report copied to the clipboard.', 'notice'); }
-  catch { window.open('/api/report', '_blank'); }
+  catch { window.open('/api/report', '_blank'); return; }
+  const said = $('sr-status');
+  if (said) { said.textContent = ''; setTimeout(() => { said.textContent = 'Report copied to the clipboard.'; }, 50); }
 };
 const go = n => { const max = snap.plies.length; viewPly = n >= max ? null : Math.max(0, n); selected = null; render(); };
 $('first').onclick = () => go(0);
