@@ -1196,6 +1196,8 @@
         return out;
       }
       const position = 'position startpos' + movesSuffix(base);
+      const st0 = ply >= 2 ? this.plies[ply - 2].status : null;        // the players still in when this move was decided
+      const live = st0 ? [0, 1, 2, 3].filter(i => !st0.dead[i] && !st0.dkw[i]).length : 4;
       let release = null, proc = null;
       try {
         for (const pair of EXPERTS) {
@@ -1211,24 +1213,34 @@
               proc = new Proc(this, 'current-experts', ['ui_experts'], null);
               this.experts_proc = proc;
             }
-            const lines = await proc.helper('analyze ' + key + ' ' + nodes + ' ' + position, 600, SEARCH_ENDS);
-            if (last(lines).startsWith('error ')) {
-              res = { error: last(lines).slice(6) };
-            } else {
-              let rows = null;
-              try {
-                rows = parseExpertRows(lines);
-              } catch (err) {
-                if (!(err instanceof EngineError || err instanceof RowProblem)) throw err;
-                res = { error: 'Candidate replay information could not be read: ' + err.message };
+            // 24 Dec 2026 (Nell saw Yellow's arrows missing): a Paranoid expert treats every opponent as playing against the mover, so its
+            // search branches far more and, at the window's budget, can stop before every player still in has a move in its line. It searches
+            // again with four times the positions until its finished depth covers one full round, or the page's 2,000,000 limit is reached.
+            let budget = nodes;
+            for (;;) {
+              const lines = await proc.helper('analyze ' + key + ' ' + budget + ' ' + position, 600, SEARCH_ENDS);
+              if (last(lines).startsWith('error ')) {
+                res = { error: last(lines).slice(6) };
+              } else {
+                let rows = null;
+                try {
+                  rows = parseExpertRows(lines);
+                } catch (err) {
+                  if (!(err instanceof EngineError || err instanceof RowProblem)) throw err;
+                  res = { error: 'Candidate replay information could not be read: ' + err.message };
+                }
+                if (rows !== null) {
+                  const pickLine = lines.find(l => l.startsWith('pick '));
+                  if (pickLine === undefined) throw new HandlerCrash('the expert reply has no pick');
+                  const infoLine = lines.find(l => l.startsWith('info '));
+                  res = { pick: pySplit(pickLine)[1], info: infoLine === undefined ? null : parseInfo(infoLine), rows: rows };
+                }
               }
-              if (rows !== null) {
-                const pickLine = lines.find(l => l.startsWith('pick '));
-                if (pickLine === undefined) throw new HandlerCrash('the expert reply has no pick');
-                const infoLine = lines.find(l => l.startsWith('info '));
-                res = { pick: pySplit(pickLine)[1], info: infoLine === undefined ? null : parseInfo(infoLine), rows: rows };
-              }
+              const depth = res && res.info ? parseInt(res.info.depth, 10) : NaN;
+              if (!key.startsWith('paranoid') || res.error || !(depth < live) || budget >= 2000000) break;
+              budget = Math.min(2000000, budget * 4);
             }
+            if (budget !== nodes && !res.error) res.raised = { from: nodes, to: budget, live: live };
             this.experts_cache.set(ck, res);
           }
           out.experts.push(Object.assign({ key: key, label: label }, res));

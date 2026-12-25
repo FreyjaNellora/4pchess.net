@@ -427,6 +427,11 @@ function renderExperts(loading) {
       verdict += `<br><span class="muted">Why its pick is ${at >= 0 ? 'number ' + (at + 1) : 'not'} in the menu: the menu is its last finished depth${inf.depth ? ' (' + esc(inf.depth) + ')' : ''}. ` +
         `The engine can keep a move it found in a deeper search it started but did not finish, and rows after the first can be bounds rather than exact scores.</span>`;
     }
+    if (x.raised) {                                   // 24 Dec 2026: Paranoid experts get more positions so that every player still in has a move in their line
+      const fmt = n => Number(n).toLocaleString('en-US'), short = inf.depth && parseInt(inf.depth, 10) < x.raised.live;
+      verdict += `<br><span class="muted">Given ${fmt(x.raised.to)} positions instead of ${fmt(x.raised.from)}: this expert's search branches much more, so it searched again ` +
+        (short ? `but even then it did not reach every player still in.</span>` : `until every player still in had a move in its line.</span>`);
+    }
     win.innerHTML = `<h3>${esc(x.label)}</h3>
       <div class="meta">${inf.depth ? `completed depth <b>${esc(inf.depth)}</b> of 12 · ` : ''}${inf.nodes ? esc(inf.nodes) + ' nodes · ' : ''}${esc(inf.ms ?? '?')} ms${inf.adversary ? ' · main opponent ' + (NAME[inf.adversary] || (inf.adversary.startsWith('all') ? 'all opponents together' : esc(inf.adversary))) : ''}</div>
       <div class="verdict">${verdict}</div>
