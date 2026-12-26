@@ -57,7 +57,7 @@
 
   var ENGINES = {
     NEW: {
-      label: 'New engine (default)',
+      label: 'NMOE 4E - New Model Of Experts: 4 Experts',
       file: 'new',
       process: 'kept',
       argv: SEAT_ARGV.concat(NEW_FLAGS),
